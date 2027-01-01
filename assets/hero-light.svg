@@ -2,7 +2,7 @@
 <rect x="0.5" y="0.5" width="815" height="717" rx="12" fill="#ffffff" stroke="#d1d9e0"/>
 <circle cx="24" cy="23" r="6" fill="#d1d9e0"/><circle cx="44" cy="23" r="6" fill="#d1d9e0"/><circle cx="64" cy="23" r="6" fill="#d1d9e0"/>
 <text x="48" y="66" fill="#1f2328" textLength="261" xml:space="preserve">$ npx @yakisan/preflight scan</text>
-<text x="48" y="112" fill="#0969da" font-weight="600" textLength="81" xml:space="preserve">preflight</text><text x="138" y="112" fill="#6e7781" textLength="45" xml:space="preserve">0.6.0</text><text x="210" y="112" fill="#1f2328" textLength="207" xml:space="preserve">Fieldnotes · Native iOS</text>
+<text x="48" y="112" fill="#0969da" font-weight="600" textLength="81" xml:space="preserve">preflight</text><text x="138" y="112" fill="#6e7781" textLength="45" xml:space="preserve">0.6.1</text><text x="210" y="112" fill="#1f2328" textLength="207" xml:space="preserve">Fieldnotes · Native iOS</text>
 <text x="48" y="158" fill="#cf222e" textLength="9" xml:space="preserve">✕</text><text x="66" y="158" fill="#cf222e" font-weight="600" textLength="189" xml:space="preserve">BLOCK THIS SUBMISSION</text><text x="282" y="158" fill="#1f2328" textLength="99" xml:space="preserve">risk 56/100</text>
 <text x="66" y="181" fill="#6e7781" textLength="333" xml:space="preserve">3 passed · 30 not verified · 3 to fix</text>
 <text x="48" y="227" fill="#1f2328" font-weight="600" textLength="54" xml:space="preserve">To fix</text>

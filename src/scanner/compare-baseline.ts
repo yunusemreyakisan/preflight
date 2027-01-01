@@ -1,8 +1,8 @@
-import fs from "node:fs";
 import path from "node:path";
 
 import { z } from "zod";
 
+import { readTextFile } from "../files/read-text-file";
 import type { BaselineComparison, ScanResult, Translator } from "../types";
 
 const baselineReportSchema = z.object({
@@ -45,7 +45,7 @@ export function compareAgainstBaseline(
   let rawBaseline = "";
 
   try {
-    rawBaseline = fs.readFileSync(absolutePath, "utf8");
+    rawBaseline = readTextFile(absolutePath);
   } catch (error) {
     const fileError = error as NodeJS.ErrnoException;
 

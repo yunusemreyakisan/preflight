@@ -9,6 +9,7 @@ import {
   type PreflightConfigOverride
 } from "./schema";
 import { collectFieldSources } from "./object-helpers";
+import { readTextFile } from "../files/read-text-file";
 import type { ConfigWarning, FieldSource, Issue, Translator } from "../types";
 
 const CONFIG_LAST_VERIFIED = "2027-01-01";
@@ -114,7 +115,7 @@ export function loadConfigFromFile(options: {
   let rawContent: string;
 
   try {
-    rawContent = fs.readFileSync(resolvedPath, "utf8");
+    rawContent = readTextFile(resolvedPath);
   } catch (error) {
     return {
       ok: false,

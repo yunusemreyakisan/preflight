@@ -7,6 +7,7 @@ import { createInterface } from "node:readline/promises";
 
 import { z } from "zod";
 
+import { readTextFile } from "../files/read-text-file";
 import type { AppStoreConnectInteractiveRuntime, Translator } from "../types";
 
 export const APP_STORE_CONNECT_API_KEYS_URL =
@@ -94,7 +95,7 @@ export function readAppStoreConnectLocalConfig(options: {
   let raw: string;
 
   try {
-    raw = fs.readFileSync(configPath, "utf8");
+    raw = readTextFile(configPath);
   } catch (error) {
     return {
       status: "invalid",
@@ -186,7 +187,7 @@ function defaultOpenUrl(url: string): Promise<boolean> {
 }
 
 function validatePrivateKeyPath(privateKeyPath: string): void {
-  const privateKey = fs.readFileSync(privateKeyPath, "utf8");
+  const privateKey = readTextFile(privateKeyPath);
   createPrivateKey(privateKey);
 }
 

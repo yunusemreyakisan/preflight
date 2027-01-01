@@ -1,7 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { isCloudPlaceholder } from "../files/read-text-file";
+
 const UNKNOWN_DEVICE = "unknown";
+const SCREENSHOT_DIR = /screen[-_]?shots?/i;
+const DISPLAY_SIZE_DIR = /^(6[._-]?[13579]|5[._-]?[58])(-?inch)?$/i;
 const OTHER_PLATFORM_DIRS = new Set([
   "android", "linux", "macos", "tvos", "visionos", "watchos", "web", "windows"
 ]);
@@ -32,6 +36,10 @@ function readPngSize(filePath: string): string | undefined {
   let file: number | undefined;
 
   try {
+    if (isCloudPlaceholder(filePath)) {
+      return undefined;
+    }
+
     file = fs.openSync(filePath, "r");
     const header = Buffer.alloc(24);
     const bytesRead = fs.readSync(file, header, 0, 24, 0);
@@ -51,8 +59,8 @@ function readPngSize(filePath: string): string | undefined {
   }
 }
 
-function classifyByName(filePath: string): string {
-  const name = path.basename(filePath).toLowerCase();
+function classifyByName(value: string): string {
+  const name = value.toLowerCase();
 
   if (/ipad/.test(name)) {
     if (/(^|[^0-9])(12[._-]?9|13)([^0-9]|$)/.test(name)) return "ipad-12.9";
@@ -69,14 +77,22 @@ function classifyByName(filePath: string): string {
   return UNKNOWN_DEVICE;
 }
 
+// The file name is more specific than the folder, so it is checked first.
+function classifyByPath(filePath: string): string {
+  const fromName = classifyByName(path.basename(filePath));
+  return fromName === UNKNOWN_DEVICE
+    ? classifyByName(path.basename(path.dirname(filePath)))
+    : fromName;
+}
+
 export function classifyDeviceType(filePath: string): string {
-  return DEVICE_BY_SIZE[readPngSize(filePath) ?? ""] ?? classifyByName(filePath);
+  return DEVICE_BY_SIZE[readPngSize(filePath) ?? ""] ?? classifyByPath(filePath);
 }
 
 /**
  * Accepts fastlane's screenshot folder, and other screenshot folders only when
- * the path names an iPhone or iPad. README, web, and Android images are not
- * App Store screenshots.
+ * the path names an iPhone, an iPad, or a display size such as "69" or "6.9".
+ * README, web, and Android images are not App Store screenshots.
  */
 export function isAppStoreScreenshot(relativePath: string): boolean {
   const normalized = relativePath.split(path.sep).join("/").toLowerCase();
@@ -86,16 +102,19 @@ export function isAppStoreScreenshot(relativePath: string): boolean {
     return false;
   }
 
+  const root = directories.findIndex((directory) => SCREENSHOT_DIR.test(directory));
+
   return (
     /(^|\/)fastlane\/screenshots\//.test(normalized) ||
-    (directories.some((directory) => /screen[-_]?shots?/.test(directory)) &&
-      /iphone|ipad/.test(normalized))
+    (root >= 0 &&
+      (/iphone|ipad/.test(normalized) ||
+        directories.slice(root + 1).some((directory) => DISPLAY_SIZE_DIR.test(directory))))
   );
 }
 
 export function detectScreenshotLocales(relativePath: string): string[] {
   const directories = relativePath.split(path.sep).slice(0, -1);
-  const root = directories.findIndex((directory) => /screen[-_]?shots?/i.test(directory));
+  const root = directories.findIndex((directory) => SCREENSHOT_DIR.test(directory));
   const locale = directories
     .slice(root + 1)
     .find((directory) => /^[a-z]{2}(-([A-Z]{2}|Hans|Hant))?$/.test(directory));

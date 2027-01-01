@@ -130,4 +130,34 @@ PRODUCT_BUNDLE_IDENTIFIER = com.example.app.push;`);
       ])
     );
   });
+
+  it("reads display size folders and skips raw captures", () => {
+    const { config } = discover(
+      { "store/screenshots/69/01-feed.png": "", "store/screenshots/raw/01-feed.png": "" },
+      APP
+    );
+
+    expect(config.metadata?.screenshots).toEqual([
+      { path: "store/screenshots/69/01-feed.png", locales: [], deviceType: "iphone-6.7" }
+    ]);
+  });
+
+  it("finds every product type in a StoreKit file", () => {
+    const { config } = discover(
+      {
+        "App.storekit": JSON.stringify({
+          products: [{ productID: "coins" }],
+          nonRenewingSubscriptions: [{ productID: "season" }],
+          subscriptionGroups: [{ subscriptions: [{ productID: "weekly" }] }]
+        })
+      },
+      APP
+    );
+
+    expect(config.business?.iapProducts?.map((product) => product.productId)).toEqual([
+      "coins",
+      "season",
+      "weekly"
+    ]);
+  });
 });

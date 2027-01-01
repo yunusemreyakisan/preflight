@@ -3,6 +3,7 @@ import path from "node:path";
 
 import { collectFieldSources, setPathValue } from "../config/object-helpers";
 import type { PreflightConfigOverride } from "../config/schema";
+import { FileNotDownloadedError, readTextFile } from "../files/read-text-file";
 import {
   classifyDeviceType,
   detectScreenshotLocales,
@@ -83,14 +84,21 @@ function normalizeWhitespace(value: string): string {
   return value.replace(/\s+/g, " ").trim();
 }
 
-function readTextIfExists(filePath?: string): string | undefined {
+function readTextIfExists(
+  filePath: string | undefined,
+  notDownloaded: Set<string>
+): string | undefined {
   if (!filePath || !fs.existsSync(filePath)) {
     return undefined;
   }
 
   try {
-    return fs.readFileSync(filePath, "utf8");
-  } catch {
+    return readTextFile(filePath);
+  } catch (error) {
+    if (error instanceof FileNotDownloadedError) {
+      notDownloaded.add(filePath);
+    }
+
     return undefined;
   }
 }
@@ -99,7 +107,7 @@ function unquote(value: string): string {
   return value.trim().replace(/^"(.*)"$/, "$1");
 }
 
-function detectProjectType(rootDir: string): ProjectType {
+function detectProjectType(rootDir: string, notDownloaded: Set<string>): ProjectType {
   const hasIosDir = fs.existsSync(path.join(rootDir, "ios"));
   const hasPubspec = fs.existsSync(path.join(rootDir, "pubspec.yaml"));
   const packageJsonPath = path.join(rootDir, "package.json");
@@ -109,7 +117,7 @@ function detectProjectType(rootDir: string): ProjectType {
   }
 
   if (hasIosDir && fs.existsSync(packageJsonPath)) {
-    const packageJson = readTextIfExists(packageJsonPath) ?? "";
+    const packageJson = readTextIfExists(packageJsonPath, notDownloaded) ?? "";
     if (/"react-native"\s*:/.test(packageJson)) {
       return "react-native-ios";
     }
@@ -366,8 +374,11 @@ function findPrivacyManifest(iosRoot: string, infoPlistPath?: string): string | 
   ).sort((left, right) => rank(left) - rank(right))[0];
 }
 
-function parseStoreKitProducts(filePath: string): { productIds: string[]; productCount: number } {
-  const content = readTextIfExists(filePath);
+function parseStoreKitProducts(
+  filePath: string,
+  notDownloaded: Set<string>
+): { productIds: string[]; productCount: number } {
+  const content = readTextIfExists(filePath, notDownloaded);
 
   if (!content) {
     return {
@@ -379,7 +390,15 @@ function parseStoreKitProducts(filePath: string): { productIds: string[]; produc
   try {
     const parsed = JSON.parse(content);
     const root = asRecord(parsed);
-    const products = Array.isArray(root.products) ? root.products : [];
+    const asArray = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+    // StoreKit files list subscriptions inside their groups.
+    const products = [
+      ...asArray(root.products),
+      ...asArray(root.nonRenewingSubscriptions),
+      ...asArray(root.subscriptionGroups).flatMap((group) =>
+        asArray(asRecord(group).subscriptions)
+      )
+    ];
     const productIds = products
       .map((entry) => asRecord(entry))
       .map((entry) => {
@@ -409,7 +428,8 @@ export function discoverProject(options: {
   translator: Translator;
 }): DiscoveryResult {
   const projectRoot = path.resolve(options.cwd ?? process.cwd());
-  const projectType = detectProjectType(projectRoot);
+  const notDownloaded = new Set<string>();
+  const projectType = detectProjectType(projectRoot, notDownloaded);
   const iosRoot = findIosRoot(projectRoot, projectType);
   const xcodeprojPath =
     iosRoot &&
@@ -439,7 +459,7 @@ export function discoverProject(options: {
   }
 
   const pbxprojPath = path.join(xcodeprojPath, "project.pbxproj");
-  const pbxprojContent = readTextIfExists(pbxprojPath);
+  const pbxprojContent = readTextIfExists(pbxprojPath, notDownloaded);
   const discovered: PreflightConfigOverride = {};
 
   if (!pbxprojContent) {
@@ -567,7 +587,7 @@ export function discoverProject(options: {
       );
     }
 
-    const infoPlistContent = readTextIfExists(infoPlistPath);
+    const infoPlistContent = readTextIfExists(infoPlistPath, notDownloaded);
 
     if (infoPlistContent) {
       const displayName = ["CFBundleDisplayName", "CFBundleName"]
@@ -608,7 +628,7 @@ export function discoverProject(options: {
       }
     }
 
-    const entitlementsContent = readTextIfExists(entitlementsPath);
+    const entitlementsContent = readTextIfExists(entitlementsPath, notDownloaded);
 
     if (entitlementsContent) {
       report.capability_hints = ENTITLEMENT_CAPABILITY_PATTERNS
@@ -640,7 +660,7 @@ export function discoverProject(options: {
       "PrivacyInfo.xcprivacy found"
     );
 
-    const privacyManifestContent = readTextIfExists(privacyManifestPath);
+    const privacyManifestContent = readTextIfExists(privacyManifestPath, notDownloaded);
 
     if (privacyManifestContent) {
       const requiredReasonApiCount = extractRequiredReasonApiCount(privacyManifestContent);
@@ -680,7 +700,7 @@ export function discoverProject(options: {
 
     const productIds = new Set<string>();
     storeKitFiles.forEach((filePath) => {
-      const parsed = parseStoreKitProducts(filePath);
+      const parsed = parseStoreKitProducts(filePath, notDownloaded);
       parsed.productIds.forEach((productId) => productIds.add(productId));
     });
 
@@ -735,6 +755,16 @@ export function discoverProject(options: {
       screenshotFiles[0],
       String(screenshotFiles.length),
       "Screenshot assets found"
+    );
+  }
+
+  if (notDownloaded.size > 0) {
+    report.warnings.push(
+      options.translator.t("discovery.warning.notDownloaded", {
+        files: [...notDownloaded]
+          .map((filePath) => path.relative(projectRoot, filePath))
+          .join(", ")
+      })
     );
   }
 
