@@ -89,6 +89,7 @@ export function buildValidConfig(): PreflightConfig {
     },
     submission: {
       platform: "ios",
+      deploymentTarget: "17.0",
       primaryMarkets: ["en-US", "tr-TR"]
     },
     appCapabilities: {
@@ -103,7 +104,9 @@ export function buildValidConfig(): PreflightConfig {
       regionRestricted: false,
       regionRestrictionNotes: "",
       vpnRequired: false,
-      ugcPresent: false
+      ugcPresent: false,
+      accountCreationPresent: false,
+      accountDeletionPresent: false
     },
     review: {
       demoAccountRequired: false,
@@ -164,7 +167,9 @@ export function buildValidConfig(): PreflightConfig {
       requiredReasonApisDeclared: true,
       trackingUsed: false,
       trackingUsageDescriptionPresent: false,
-      dataCollectionMatchesLabel: true
+      dataCollectionMatchesLabel: true,
+      thirdPartyAiSharing: false,
+      thirdPartyAiConsentPresent: false
     },
     business: {
       hasIap: false,

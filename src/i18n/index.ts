@@ -30,6 +30,7 @@ const englishMessages: MessageCatalog = {
   "cli.option.skipAppStoreConnect": "Skip App Store Connect API checks",
   "cli.option.plain": "Disable branded terminal formatting",
   "cli.option.strict": "Treat medium risk as a blocking failure",
+  "cli.option.verbose": "Show evidence, suggested values, and full App Store Connect details",
   "cli.option.force": "Overwrite the target file if it already exists",
   "cli.option.output": "Output path for the generated override file",
   "cli.error.unexpected": "Preflight failed: {message}",
@@ -51,7 +52,7 @@ const englishMessages: MessageCatalog = {
   "command.init.description": "Create an optional preflight override template.",
 
   "output.scan.title": "PREFLIGHT SCAN RESULTS",
-  "output.reviewerPack.title": "REVIEW READINESS",
+  "output.reviewerPack.title": "Review readiness",
   "output.rules.title": "ACTIVE RULES",
   "output.riskLevel": "Risk Level",
   "output.riskScore": "Risk Score",
@@ -140,6 +141,29 @@ const englishMessages: MessageCatalog = {
   "output.appStoreConnect.status.mismatch": "MISMATCH",
   "output.appStoreConnect.status.remoteOnly": "REMOTE ONLY",
   "output.appStoreConnect.status.localOnly": "LOCAL ONLY",
+  "output.report.risk": "risk {score}/100",
+  "output.report.notRun": "Checks did not run",
+  "output.report.toFixCount": "{count} to fix",
+  "output.report.toFix": "To fix",
+  "output.report.missing": "Missing: {label}",
+  "output.report.followUps": "Next steps",
+  "output.report.verboseHint": "Run with --verbose for evidence and suggested review notes.",
+  "output.report.passedCount":
+    "{count} passed",
+  "output.report.unverifiedCount":
+    "{count} not verified",
+  "output.report.unverified":
+    "Not verified (values to set in the config file)",
+  "output.verdict.noIssues":
+    "NO ISSUES FOUND",
+  "nextStep.verify.title":
+    "Verify {count} more checks",
+  "nextStep.verify.init":
+    "Run `npx @yakisan/preflight init` to create `{file}`, then fill in what Preflight could not find.",
+  "nextStep.verify.fill":
+    "Fill in the missing values in `{file}`. Run with `--verbose` to list them.",
+  "output.init.fillHint":
+    "Replace each `null` with your answer, using `[]` for an empty list, then run the scan again.",
   "output.verdict": "Verdict",
   "output.verdict.ready": "READY TO SUBMIT",
   "output.verdict.review": "REVIEW BEFORE SUBMIT",
@@ -149,7 +173,6 @@ const englishMessages: MessageCatalog = {
   "output.issue.details": "Details",
   "output.coverageNote":
     "Preflight covers {ruleCount} deterministic rules. It does not evaluate content policy, design quality, or human-judgment guideline interpretations.",
-  "output.passedSummary": "{passedCount}/{ruleCount} checks passed",
   "output.passedCheckTitle": "Passed check: {id}",
   "output.issuesNone": "No blocking issues or warnings were found.",
   "output.nextSteps": "Next Steps",
@@ -181,9 +204,6 @@ const englishMessages: MessageCatalog = {
   "output.init.gitignoreHint":
     "Add `preflight.config.json` to `.gitignore` if you store real reviewer credentials.",
   "template.init.appName": "Example App",
-  "template.init.contactName": "Release Team",
-  "template.init.reviewNotes":
-    "Test account: reviewer@example.com / password123. Open the signed-in home screen, then go to Settings -> Upgrade to reach the paywall and validate the core flow.",
   "template.init.loginInstructions":
     "1. Open app\n2. Tap Sign In\n3. Use the reviewer account above\n4. Open Settings -> Upgrade to review the paywall",
   "template.init.subtitle": "Release safety",
@@ -428,10 +448,12 @@ const englishMessages: MessageCatalog = {
     "The configured screenshot set does not cover every required device type.",
   "issue.META_001.fix":
     "Add screenshot assets for each required device type.",
-  "issue.META_002.title": "Minimum screenshot count is not met",
+  "issue.META_002.title":
+    "Screenshot files are missing or over the limit",
   "issue.META_002.message":
-    "At least three iOS screenshots are required for the current metadata policy.",
-  "issue.META_002.fix": "Provide at least three screenshot assets.",
+    "App Store Connect accepts 1 to 10 screenshots per device size and localization.",
+  "issue.META_002.fix":
+    "Provide 1 to 10 screenshots for each device size and localization.",
   "issue.META_003.title": "Description references a competitor",
   "issue.META_003.message":
     "The description mentions competitor brand names.",
@@ -445,11 +467,12 @@ const englishMessages: MessageCatalog = {
   "issue.META_005.message":
     "At least one subtitle exceeds the App Store subtitle limit.",
   "issue.META_005.fix": "Keep every subtitle within 30 characters.",
-  "issue.META_006.title": "Keywords exceed 100 characters",
+  "issue.META_006.title":
+    "Keywords exceed 100 bytes",
   "issue.META_006.message":
-    "At least one keyword field exceeds the App Store keyword limit.",
+    "At least one keyword field exceeds the 100-byte App Store limit. Accented and non-Latin characters use more than one byte.",
   "issue.META_006.fix":
-    "Keep each keyword string at or below 100 characters.",
+    "Keep each keyword string at or below 100 bytes.",
   "issue.META_007.title": "Pricing claims appear in the description",
   "issue.META_007.message":
     "The description contains pricing or promotional claims that increase rejection risk.",
@@ -500,8 +523,9 @@ const englishMessages: MessageCatalog = {
     "Display subscription terms clearly in the paywall or purchase flow.",
   "issue.IAP_003.title": "External payment links are present",
   "issue.IAP_003.message":
-    "The config indicates external payment links are present in the app.",
-  "issue.IAP_003.fix": "Remove external payment links from the iOS app.",
+    "External purchase links are allowed on the United States storefront. Other storefronts need an approved entitlement.",
+  "issue.IAP_003.fix":
+    "Limit external purchase links to the United States storefront, or request the StoreKit External Purchase Link Entitlement for eligible regions.",
   "issue.IAP_004.title": "Restore purchases is missing",
   "issue.IAP_004.message":
     "In-app purchases are enabled, but restore purchases is not available.",
@@ -519,525 +543,610 @@ const englishMessages: MessageCatalog = {
     "Raise the App Store age rating or reduce the sensitive content.",
   "issue.CONTENT_002.title": "UGC moderation is not declared",
   "issue.CONTENT_002.message":
-    "User-generated content is present, but moderation is not declared.",
+    "User-generated content, including AI-generated content, is present, but moderation is not declared.",
   "issue.CONTENT_002.fix":
-    "Describe moderation and reporting controls for user-generated content."
+    "Provide content filtering, reporting, user blocking, and published contact information.",
+
+  "issue.COMPLETE_006.title":
+    "Deployment target is below iOS 13",
+  "issue.COMPLETE_006.message":
+    "App Store Connect rejects uploads that target a version earlier than iOS 13.",
+  "issue.COMPLETE_006.fix":
+    "Raise `IPHONEOS_DEPLOYMENT_TARGET` to 13.0 or later. Use 15.0 to also meet the April 2027 requirement.",
+  "issue.COMPLETE_007.title":
+    "Deployment target must be iOS 15 from April 2027",
+  "issue.COMPLETE_007.message":
+    "Starting April 2027, uploads must target iOS 15 or later and use the iOS 27 SDK or later.",
+  "issue.COMPLETE_007.fix":
+    "Plan to raise `IPHONEOS_DEPLOYMENT_TARGET` to 15.0 or later.",
+  "issue.PRIVACY_006.title":
+    "In-app account deletion is missing",
+  "issue.PRIVACY_006.message":
+    "Apps that support account creation must also offer account deletion within the app.",
+  "issue.PRIVACY_006.fix":
+    "Add an account deletion option inside the app.",
+  "issue.PRIVACY_007.title":
+    "Consent for third-party AI sharing is missing",
+  "issue.PRIVACY_007.message":
+    "Personal data is shared with third-party AI without explicit permission.",
+  "issue.PRIVACY_007.fix":
+    "Disclose the sharing and obtain explicit permission before sending personal data.",
+  "issue.CONTENT_003.title":
+    "Age rating uses a retired value",
+  "issue.CONTENT_003.message":
+    "The current global App Store ratings are 4+, 9+, 13+, 16+, and 18+.",
+  "issue.CONTENT_003.fix":
+    "Answer the updated age rating questions in App Store Connect and declare the new rating."
 };
 
 const turkishMessages: MessageCatalog = {
-  "language.en": "Ingilizce",
-  "language.tr": "Turkce",
+  "language.en": "İngilizce",
+  "language.tr": "Türkçe",
   "language.de": "Almanca",
-  "language.fr": "Fransizca",
-  "language.es": "Ispanyolca",
-  "language.it": "Italyanca",
+  "language.fr": "Fransızca",
+  "language.es": "İspanyolca",
+  "language.it": "İtalyanca",
   "language.pt-BR": "Brezilya Portekizcesi",
   "language.ja": "Japonca",
   "language.ko": "Korece",
-  "language.zh-CN": "Basitlestirilmis Cince",
+  "language.zh-CN": "Basitleştirilmiş Çince",
 
-  "cli.description": "CI seviyesi App Store gonderim risk motoru.",
-  "cli.option.lang": "Cikti dili",
-  "cli.option.version": "Mevcut surumu yazdir",
+  "cli.description": "CI seviyesi App Store gönderim risk motoru.",
+  "cli.option.lang": "Çıktı dili",
+  "cli.option.version": "Mevcut sürümü yazdır",
   "cli.option.config": "Opsiyonel preflight override dosya yolu",
-  "cli.option.ci": "Kisa CI ciktilari uret",
-  "cli.option.json": "JSON cikti uret",
-  "cli.option.baseline": "Onceki JSON tarama raporuyla karsilastir",
-  "cli.option.annotations": "Workflow annotation ciktilari uret (desteklenen: github)",
+  "cli.option.ci": "Kısa CI çıktıları üret",
+  "cli.option.json": "JSON çıktı üret",
+  "cli.option.baseline": "Önceki JSON tarama raporuyla karşılaştır",
+  "cli.option.annotations": "Workflow annotation çıktıları üret (desteklenen: github)",
   "cli.option.skipAppStoreConnect": "App Store Connect API kontrollerini atla",
-  "cli.option.plain": "Branded terminal bicimini kapat",
+  "cli.option.plain": "Branded terminal biçimini kapat",
   "cli.option.strict": "Orta riski engelleyici hata say",
-  "cli.option.force": "Hedef dosya varsa ustune yaz",
-  "cli.option.output": "Uretilecek override dosya yolu",
-  "cli.error.unexpected": "Preflight basarisiz oldu: {message}",
-  "cli.error.baselineNotFound": "Baseline raporu `{path}` konumunda bulunamadi.",
-  "cli.error.baselineUnreadable": "Baseline raporu `{path}` konumundan okunamadi.",
+  "cli.option.verbose": "Kanıtları, önerilen değerleri ve tüm App Store Connect ayrıntılarını göster",
+  "cli.option.force": "Hedef dosya varsa üstüne yaz",
+  "cli.option.output": "Üretilecek override dosya yolu",
+  "cli.error.unexpected": "Preflight başarısız oldu: {message}",
+  "cli.error.baselineNotFound": "Baseline raporu `{path}` konumunda bulunamadı.",
+  "cli.error.baselineUnreadable": "Baseline raporu `{path}` konumundan okunamadı.",
   "cli.error.baselineInvalidJson":
-    "`{path}` konumundaki baseline raporu gecerli JSON degil.",
+    "`{path}` konumundaki baseline raporu geçerli JSON değil.",
   "cli.error.baselineInvalidShape":
-    "`{path}` konumundaki baseline raporu gecerli bir Preflight JSON tarama raporu degil.",
+    "`{path}` konumundaki baseline raporu geçerli bir Preflight JSON tarama raporu değil.",
   "cli.error.annotationsUnsupported":
     "Desteklenmeyen annotations hedefi `{target}`. Desteklenen hedefler: github.",
   "cli.error.langFallback":
-    "Desteklenmeyen dil `{requested}`. Inglizceye geri donuluyor.",
+    "Desteklenmeyen dil `{requested}`. İngilizceye dönülüyor.",
 
   "command.scan.description":
-    "Opsiyonel App Store Connect kontrolleriyle otomatik kesif once gonderim risk taramasini calistir.",
-  "command.rules.description": "Paketle gelen aktif kurallari listele.",
+    "Projeyi otomatik keşfeder ve gönderim riskini tarar; App Store Connect kontrolleri opsiyoneldir.",
+  "command.rules.description": "Paketle gelen aktif kuralları listele.",
   "command.rules.option.update":
-    "Paketli kural metadata bilgisini ve guncelleme durumunu goster.",
-  "command.init.description": "Opsiyonel preflight override sablonu olustur.",
+    "Paketli kural metadata bilgisini ve güncelleme durumunu göster.",
+  "command.init.description": "Opsiyonel preflight override şablonu oluştur.",
 
-  "output.scan.title": "PREFLIGHT TARAMA SONUCLARI",
-  "output.reviewerPack.title": "REVIEW READINESS",
-  "output.rules.title": "AKTIF KURALLAR",
+  "output.scan.title": "PREFLIGHT TARAMA SONUÇLARI",
+  "output.reviewerPack.title": "Review readiness",
+  "output.rules.title": "AKTİF KURALLAR",
   "output.riskLevel": "Risk Seviyesi",
   "output.riskScore": "Risk Skoru",
   "output.likelyReject": "Muhtemel Red",
   "output.primaryReason": "Ana Neden",
   "output.blockingIssues": "Engelleyici Sorunlar",
-  "output.warnings": "Uyarilar",
-  "output.passed": "Gecenler",
+  "output.warnings": "Uyarılar",
+  "output.passed": "Geçenler",
   "output.none": "Yok",
   "output.configPath": "Override Config",
-  "output.scannedAt": "Tarama Zamani",
+  "output.scannedAt": "Tarama Zamanı",
   "output.reviewerPack.status": "Review Readiness",
   "output.reviewerPack.missing": "Eksikler",
   "output.reviewerPack.notes": "Notlar",
-  "output.reviewerPack.generatedTemplate": "Onerilen Review Notes",
+  "output.reviewerPack.generatedTemplate": "Önerilen Review Notes",
   "output.reviewerPack.copyInstruction":
-    "Bunu App Store Connect -> Review Notes alanina yapistirmadan once kontrol edin",
+    "Bunu App Store Connect -> Review Notes alanına yapıştırmadan önce kontrol edin",
   "output.reviewerPack.complete": "REVIEW READINESS TAM",
-  "output.reviewerPack.incomplete": "REVIEW READINESS EKSIK",
-  "output.configWarnings": "Config Uyarilari",
+  "output.reviewerPack.incomplete": "REVIEW READINESS EKSİK",
+  "output.configWarnings": "Config Uyarıları",
   "output.yes": "EVET",
   "output.no": "HAYIR",
   "output.complete": "TAM",
-  "output.incomplete": "EKSIK",
-  "output.brand.tagline": "App Store gonderim risk motoru",
-  "output.surface.title": "Gonderim Yuzeyi",
+  "output.incomplete": "EKSİK",
+  "output.brand.tagline": "App Store gönderim risk motoru",
+  "output.surface.title": "Gönderim Yüzeyi",
   "output.surface.reviewerPack": "Review Readiness",
   "output.surface.appStoreConnect": "App Store Connect",
-  "output.surface.discovery": "Proje Kesfi",
+  "output.surface.discovery": "Proje Keşfi",
   "output.surface.missingInputs": "Eksik Insan Girdileri",
-  "output.surface.config": "Config Sagligi",
-  "output.discovery.title": "Proje Kesfi",
+  "output.surface.config": "Config Sağlığı",
+  "output.discovery.title": "Proje Keşfi",
   "output.discovery.projectType": "Proje Tipi",
-  "output.discovery.projectRoot": "Proje Koku",
-  "output.discovery.iosRoot": "iOS Koku",
+  "output.discovery.projectRoot": "Proje Kökü",
+  "output.discovery.iosRoot": "iOS Kökü",
   "output.discovery.sources": "Tespit Edilen Kaynaklar",
-  "output.discovery.evidence": "Kesif Kanitlari",
-  "output.discovery.warnings": "Kesif Uyarilari",
+  "output.discovery.evidence": "Keşif Kanıtları",
+  "output.discovery.warnings": "Keşif Uyarıları",
   "output.missingInputs.title": "Eksik Insan Girdileri",
-  "output.baseline.title": "Baseline Farki",
-  "output.baseline.comparedAgainst": "Karsilastirilan Rapor",
-  "output.baseline.scannedAt": "Baseline Tarama Zamani",
+  "output.baseline.title": "Baseline Farkı",
+  "output.baseline.comparedAgainst": "Karşılaştırılan Rapor",
+  "output.baseline.scannedAt": "Baseline Tarama Zamanı",
   "output.baseline.new": "Yeni Bulgular",
-  "output.baseline.resolved": "Cozulen Bulgular",
-  "output.baseline.summaryLine": "{newCount} yeni / {resolvedCount} cozuldu",
+  "output.baseline.resolved": "Çözülen Bulgular",
+  "output.baseline.summaryLine": "{newCount} yeni / {resolvedCount} çözüldü",
   "output.baseline.noChanges":
-    "Baseline'e gore blocking issue, warning veya missing input degismedi.",
+    "Baseline'e göre blocking issue, warning veya missing input değişmedi.",
   "output.baseline.blockingIssuesNew": "Yeni Blocking Issues",
-  "output.baseline.blockingIssuesResolved": "Cozulen Blocking Issues",
+  "output.baseline.blockingIssuesResolved": "Çözülen Blocking Issues",
   "output.baseline.warningsNew": "Yeni Warnings",
-  "output.baseline.warningsResolved": "Cozulen Warnings",
+  "output.baseline.warningsResolved": "Çözülen Warnings",
   "output.baseline.missingInputsNew": "Yeni Missing Inputs",
-  "output.baseline.missingInputsResolved": "Cozulen Missing Inputs",
-  "output.source.config": "kullanici",
+  "output.baseline.missingInputsResolved": "Çözülen Missing Inputs",
+  "output.source.config": "kullanıcı",
   "output.source.discovered": "tespit",
   "output.source.app-store-connect": "App Store Connect",
-  "output.source.default": "varsayilan",
+  "output.source.default": "varsayılan",
   "output.source.missing": "eksik",
   "output.appStoreConnect.title": "APP STORE CONNECT",
   "output.appStoreConnect.statusLabel": "App Store Connect",
-  "output.appStoreConnect.connection": "Baglanti",
-  "output.appStoreConnect.connection.connected": "BAGLI",
+  "output.appStoreConnect.connection": "Bağlantı",
+  "output.appStoreConnect.connection.connected": "BAĞLI",
   "output.appStoreConnect.connection.skipped": "ATLANDI",
-  "output.appStoreConnect.connection.unavailable": "ERISILEMIYOR",
+  "output.appStoreConnect.connection.unavailable": "ERİŞİLEMİYOR",
   "output.appStoreConnect.appId": "App ID",
   "output.appStoreConnect.bundleId": "Bundle ID",
-  "output.appStoreConnect.version": "Hedef Surum",
-  "output.appStoreConnect.versionSource.editable": "duzenlenebilir",
-  "output.appStoreConnect.versionSource.latest-live": "son canli",
+  "output.appStoreConnect.version": "Hedef Sürüm",
+  "output.appStoreConnect.versionSource.editable": "düzenlenebilir",
+  "output.appStoreConnect.versionSource.latest-live": "son canlı",
   "output.appStoreConnect.versionSource.latest-any": "son mevcut",
-  "output.appStoreConnect.territories": "Acik Bolgeler",
+  "output.appStoreConnect.territories": "Açık Bölgeler",
   "output.appStoreConnect.appPriceSchedule": "Uygulama Fiyat Takvimi",
   "output.appStoreConnect.reviewAttachments": "Review Ekleri",
-  "output.appStoreConnect.summary": "Drift Ozeti",
+  "output.appStoreConnect.summary": "Drift Özeti",
   "output.appStoreConnect.summary.values": "alan drift",
   "output.appStoreConnect.summary.screenshots": "screenshot drift",
   "output.appStoreConnect.summary.iaps": "IAP drift",
   "output.appStoreConnect.valueChecks": "Alan Kontrolleri",
   "output.appStoreConnect.screenshotChecks": "Screenshot Kontrolleri",
   "output.appStoreConnect.iapChecks": "IAP Kontrolleri",
-  "output.appStoreConnect.warnings": "Uyarilar",
+  "output.appStoreConnect.warnings": "Uyarılar",
   "output.appStoreConnect.notes": "Notlar",
-  "output.appStoreConnect.missingEnv": "Eksik Ortam Degiskenleri",
+  "output.appStoreConnect.missingEnv": "Eksik Ortam Değişkenleri",
   "output.appStoreConnect.priceSchedule": "Fiyat Takvimi",
-  "output.appStoreConnect.status.match": "ESLESTI",
+  "output.appStoreConnect.status.match": "EŞLEŞTİ",
   "output.appStoreConnect.status.mismatch": "FARKLI",
   "output.appStoreConnect.status.remoteOnly": "SADECE REMOTE",
   "output.appStoreConnect.status.localOnly": "SADECE LOCAL",
+  "output.report.risk": "risk {score}/100",
+  "output.report.notRun": "Kontroller çalışmadı",
+  "output.report.toFixCount": "{count} düzeltilecek",
+  "output.report.toFix": "Düzeltilecekler",
+  "output.report.missing": "Eksik: {label}",
+  "output.report.followUps": "Sonraki adımlar",
+  "output.report.verboseHint": "Kanıtlar ve önerilen review notes için --verbose ile çalıştırın.",
+  "output.report.passedCount":
+    "{count} geçti",
+  "output.report.unverifiedCount":
+    "{count} doğrulanamadı",
+  "output.report.unverified":
+    "Doğrulanamayanlar (config dosyasında girilecek değerler)",
+  "output.verdict.noIssues":
+    "SORUN BULUNMADI",
+  "nextStep.verify.title":
+    "{count} kontrolü daha doğrulayın",
+  "nextStep.verify.init":
+    "`npx @yakisan/preflight init` ile `{file}` dosyasını oluşturun, sonra Preflight'ın bulamadığı bilgileri doldurun.",
+  "nextStep.verify.fill":
+    "`{file}` dosyasındaki eksik değerleri doldurun. Listelemek için `--verbose` ile çalıştırın.",
+  "output.init.fillHint":
+    "Her `null` yerine yanıtınızı yazın, boş liste için `[]` kullanın, sonra taramayı tekrar çalıştırın.",
   "output.verdict": "Karar",
-  "output.verdict.ready": "GONDERIME HAZIR",
-  "output.verdict.review": "GONDERIM ONCESI GOZDEN GECIR",
-  "output.verdict.block": "BU GONDERIMI BLOKLA",
+  "output.verdict.ready": "GÖNDERİME HAZIR",
+  "output.verdict.review": "GÖNDERMEDEN ÖNCE GÖZDEN GEÇİR",
+  "output.verdict.block": "BU GÖNDERİMİ DURDUR",
   "output.issue.guideline": "Guideline",
-  "output.issue.fix": "Duzeltme",
+  "output.issue.fix": "Düzeltme",
   "output.issue.details": "Detaylar",
   "output.coverageNote":
-    "Preflight {ruleCount} deterministik kurali kapsar. Icerik politikasi, tasarim kalitesi veya insan yorumu gerektiren guideline yorumlarini degerlendirmez.",
-  "output.passedSummary": "{passedCount}/{ruleCount} kontrol gecti",
-  "output.passedCheckTitle": "Gecen kontrol: {id}",
-  "output.issuesNone": "Engelleyici sorun veya uyari bulunmadi.",
-  "output.nextSteps": "Sonraki Adimlar",
-  "output.nextSteps.none": "Su anda onerilen ek bir aksiyon yok.",
-  "output.nextSteps.relatedIssues": "Ilgili Issue'lar",
-  "output.nextSteps.paths": "Config Yollari",
-  "output.nextSteps.suggestedValue": "Onerilen Deger",
-  "output.nextSteps.more": "...ve {count} ek onerilen adim daha var.",
-  "output.nextSteps.priority.now": "SIMDI",
+    "Preflight {ruleCount} deterministik kuralı kapsar. İçerik politikası, tasarım kalitesi veya insan yorumu gerektiren guideline yorumlarını değerlendirmez.",
+  "output.passedCheckTitle": "Geçen kontrol: {id}",
+  "output.issuesNone": "Engelleyici sorun veya uyarı bulunmadı.",
+  "output.nextSteps": "Sonraki Adımlar",
+  "output.nextSteps.none": "Şu anda önerilen ek bir aksiyon yok.",
+  "output.nextSteps.relatedIssues": "İlgili Issue'lar",
+  "output.nextSteps.paths": "Config Yolları",
+  "output.nextSteps.suggestedValue": "Önerilen Değer",
+  "output.nextSteps.more": "...ve {count} ek önerilen adım daha var.",
+  "output.nextSteps.priority.now": "ŞİMDİ",
   "output.nextSteps.priority.soon": "YAKINDA",
   "output.nextSteps.priority.later": "DAHA SONRA",
-  "output.updateAvailable.title": "Guncelleme Hazir",
+  "output.updateAvailable.title": "Yeni Sürüm Var",
   "output.updateAvailable.detail":
-    "Preflight {latestVersion} surumu hazir. Su anda {currentVersion} kullaniyorsunuz.",
-  "output.updateAvailable.commandLabel": "Guncelle",
-  "output.rule.version": "Paketli Kural Surumu",
-  "output.rule.lastVerified": "Son Dogrulama",
+    "Preflight {latestVersion} sürümü hazır. Şu anda {currentVersion} kullanıyorsunuz.",
+  "output.updateAvailable.commandLabel": "Güncelle",
+  "output.rule.version": "Paketli Kural Sürümü",
+  "output.rule.lastVerified": "Son Doğrulama",
   "output.rule.remoteDeferred":
-    "Uzak kural senkronizasyonu post-MVP ozelligidir. Bu komut sadece paketli metadata raporlar.",
+    "Uzak kural senkronizasyonu post-MVP özelliğidir. Bu komut sadece paketli metadata raporlar.",
   "output.rule.total": "{count} paketli kural",
   "output.rule.column.id": "ID",
   "output.rule.column.category": "Kategori",
   "output.rule.column.severity": "Seviye",
   "output.rule.column.guideline": "Guideline",
-  "output.rule.column.lastVerified": "Son Dogrulama",
-  "output.init.created": "Opsiyonel override sablonu `{path}` olusturuldu.",
+  "output.rule.column.lastVerified": "Son Doğrulama",
+  "output.init.created": "Opsiyonel override şablonu `{path}` oluşturuldu.",
   "output.init.exists":
-    "`{path}` zaten var. Uzerine yazmak icin `--force` ile tekrar calistirin.",
+    "`{path}` zaten var. Üzerine yazmak için `--force` ile tekrar çalıştırın.",
   "output.init.gitignoreHint":
-    "Gercek reviewer bilgileri kullanacaksaniz `preflight.config.json` dosyasini `.gitignore`'a ekleyin.",
-  "template.init.appName": "Ornek Uygulama",
-  "template.init.contactName": "Yayin Ekibi",
-  "template.init.reviewNotes":
-    "Test hesabi: reviewer@example.com / password123. Ana akisa girdikten sonra Settings -> Upgrade yoluyla paywall ekranina gidip temel akis ve satin alma yolunu dogrulayin.",
+    "Gerçek reviewer bilgileri kullanacaksanız `preflight.config.json` dosyasını `.gitignore`'a ekleyin.",
+  "template.init.appName": "Örnek Uygulama",
   "template.init.loginInstructions":
-    "1. Uygulamayi acin\n2. Sign In dugmesine basin\n3. Yukaridaki test hesabini kullanin\n4. Settings -> Upgrade yoluyla paywall ekranina gidin",
-  "template.init.subtitle": "Yayin guvenligi",
+    "1. Uygulamayı açın\n2. Sign In düğmesine basın\n3. Yukarıdaki test hesabını kullanın\n4. Settings -> Upgrade yoluyla paywall ekranına gidin",
+  "template.init.subtitle": "Yayın güvenliği",
   "template.init.description":
-    "Gonderim oncesinde onlenebilir App Store review sorunlarini yakalayin.",
-  "nextStep.complete.title": "{label} alanini tamamla",
-  "nextStep.issueFix.title": "{issueId} sorununu coz",
-  "nextStep.config.title": "Config warning'lerini gozden gecir",
-  "nextStep.appStoreConnect.setup.title": "App Store Connect erisimini kur",
+    "Gönderim öncesinde önlenebilir App Store review sorunlarını yakalayın.",
+  "nextStep.complete.title": "{label} alanını tamamla",
+  "nextStep.issueFix.title": "{issueId} sorununu çöz",
+  "nextStep.config.title": "Config warning'lerini gözden geçir",
+  "nextStep.appStoreConnect.setup.title": "App Store Connect erişimini kur",
   "nextStep.appStoreConnect.setup.env":
-    "Eksik environment degerleri: {missingEnv}.",
-  "nextStep.appStoreConnect.drift.title": "App Store Connect farklarini incele",
+    "Eksik environment değerleri: {missingEnv}.",
+  "nextStep.appStoreConnect.drift.title": "App Store Connect farklarını incele",
   "nextStep.appStoreConnect.drift.detail":
-    "Gonderimden once {valueCount} deger farkini, {screenshotCount} screenshot farkini ve {iapCount} IAP farkini uzlastir.",
+    "Gönderimden önce {valueCount} değer farkını, {screenshotCount} screenshot farkını ve {iapCount} IAP farkını uzlaştır.",
   "nextStep.appStoreConnect.warnings.title": "App Store Connect warning'lerini incele",
   "nextStep.suggested.demoAccount":
     "username: reviewer@example.com\npassword: password123",
   "nextStep.suggested.contact":
-    "name: Yayin Ekibi\nemail: mobile@example.com",
+    "name: Yayın Ekibi\nemail: mobile@example.com",
 
-  "category.configuration": "Yapilandirma",
-  "category.reviewer-access": "Reviewer Erisimi",
-  "category.app-completeness": "Uygulama Butunlugu",
+  "category.configuration": "Yapılandırma",
+  "category.reviewer-access": "Reviewer Erişimi",
+  "category.app-completeness": "Uygulama Bütünlüğü",
   "category.metadata": "Metadata",
   "category.privacy": "Gizlilik",
   "category.business-iap": "Ticari / IAP",
-  "category.content": "Icerik / Yas Siniri",
+  "category.content": "İçerik / Yaş Sınırı",
 
   "projectType.native-ios": "Native iOS",
   "projectType.flutter-ios": "Flutter iOS",
   "projectType.react-native-ios": "React Native iOS",
   "projectType.unknown": "Bilinmiyor",
 
-  "severity.high": "YUKSEK",
+  "severity.high": "YÜKSEK",
   "severity.medium": "ORTA",
-  "severity.low": "DUSUK",
+  "severity.low": "DÜŞÜK",
 
   "config.warning.legacyFlatAliases":
-    "Duz alias alanlari bulundu ve canonical config yapisina normalize edildi.",
+    "Düz alias alanları bulundu ve canonical config yapısına normalize edildi.",
   "config.warning.legacyNestedShape":
-    "Eski nested config yapisi hala destekleniyor. Oldugu gibi kullanabilir veya asamali gecis yapabilirsiniz.",
+    "Eski nested config yapısı hâlâ destekleniyor. Olduğu gibi kullanabilir veya aşamalı geçiş yapabilirsiniz.",
 
-  "reviewerPack.item.demoAccount": "Demo hesabi",
+  "reviewerPack.item.demoAccount": "Demo hesabı",
   "reviewerPack.item.reviewNotes": "Review notes",
-  "reviewerPack.item.loginInstructions": "Giris talimatlari",
-  "reviewerPack.item.contact": "Reviewer iletisim bilgisi",
+  "reviewerPack.item.loginInstructions": "Giriş talimatları",
+  "reviewerPack.item.contact": "Reviewer iletişim bilgisi",
   "reviewerPack.note.demoAccount":
-    "Kullanici/e-posta ve sifre iceren sabit bir review hesabi saglayin.",
+    "Kullanıcı/e-posta ve şifre içeren sabit bir review hesabı sağlayın.",
   "reviewerPack.note.reviewNotes":
-    "Kurulum, kimlik bilgileri ve kapili akislar icin review notes ekleyin.",
+    "Kurulum, kimlik bilgileri ve kapılı akışlar için review notes ekleyin.",
   "reviewerPack.note.loginInstructions":
-    "Reviewer'in nasil giris yapacagini ve ana ozelliklere nasil ulasacagini aciklayin.",
+    "Reviewer'ın nasıl giriş yapacağını ve ana özelliklere nasıl ulaşacağını açıklayın.",
   "reviewerPack.note.contact":
-    "Takip icin reviewer iletisim ismi ve e-postasi ekleyin.",
-  "reviewerPack.template.testAccount": "Test Hesabi",
+    "Takip için reviewer iletişim ismi ve e-postası ekleyin.",
+  "reviewerPack.template.testAccount": "Test Hesabı",
   "reviewerPack.template.email": "E-posta",
-  "reviewerPack.template.password": "Sifre",
-  "reviewerPack.template.loginSteps": "Giris Adimlari",
+  "reviewerPack.template.password": "Şifre",
+  "reviewerPack.template.loginSteps": "Giriş Adımları",
   "reviewerPack.template.notes": "Notlar",
-  "reviewerPack.template.step1": "1. Uygulamayi acin",
-  "reviewerPack.template.step2": "2. Giris noktasina dokunun",
-  "reviewerPack.template.step3": "3. Yukaridaki bilgileri kullanin",
+  "reviewerPack.template.step1": "1. Uygulamayı açın",
+  "reviewerPack.template.step2": "2. Giriş noktasına dokunun",
+  "reviewerPack.template.step3": "3. Yukarıdaki bilgileri kullanın",
   "reviewerPack.template.step4":
-    "4. Giris yapilan ana ekrandan tum ozellikleri dogrulayin",
-  "reviewerPack.template.internetRequired": "Internet baglantisi gerekiyor",
+    "4. Giriş yapılan ana ekrandan tüm özellikleri doğrulayın",
+  "reviewerPack.template.internetRequired": "İnternet bağlantısı gerekiyor",
   "reviewerPack.template.regionRestriction":
-    "Bolge veya VPN kisiti: {value}",
-  "reviewerPack.template.paywallPath": "Premium erisim yolu: {value}",
+    "Bölge veya VPN kısıtı: {value}",
+  "reviewerPack.template.paywallPath": "Premium erişim yolu: {value}",
   "reviewerPack.template.noIap":
-    "Ana ozellikleri incelemek icin uygulama ici satin alim gerekmez",
+    "Ana özellikleri incelemek için uygulama içi satın alım gerekmez",
   "appStoreConnect.note.credentialsMissing":
-    "App Store Connect kimlik bilgileri ayarli degil. Kilavuzlu kurulumu tamamlamak icin `preflight scan` komutunu yerel terminalde bir kez calistirin veya ASC_ISSUER_ID, ASC_KEY_ID ve ASC_PRIVATE_KEY ya da ASC_PRIVATE_KEY_PATH saglayin.",
+    "App Store Connect kimlik bilgileri ayarlı değil. Kılavuzlu kurulumu tamamlamak için `preflight scan` komutunu yerel terminalde bir kez çalıştırın veya ASC_ISSUER_ID, ASC_KEY_ID ve ASC_PRIVATE_KEY ya da ASC_PRIVATE_KEY_PATH sağlayın.",
   "appStoreConnect.note.disabled":
-    "App Store Connect kontrolleri CLI bayragi ile atlandi.",
+    "App Store Connect kontrolleri CLI bayrağı ile atlandı.",
   "appStoreConnect.note.localPreparationFailed":
-    "Yerel hazirlik basarisiz oldugu icin App Store Connect kontrolleri atlandi.",
+    "Yerel hazırlık başarısız olduğu için App Store Connect kontrolleri atlandı.",
   "appStoreConnect.note.authenticated":
-    "App Store Connect'e environment kimlik bilgileriyle baglanildi.",
+    "App Store Connect'e environment kimlik bilgileriyle bağlanıldı.",
   "appStoreConnect.note.authenticatedLocalConfig":
-    "App Store Connect'e kaydedilmis yerel kimlik bilgileriyle baglanildi.",
+    "App Store Connect'e kaydedilmiş yerel kimlik bilgileriyle bağlanıldı.",
   "appStoreConnect.note.localConfigLoaded":
-    "Kaydedilmis App Store Connect ayari {path} konumundan yuklendi.",
+    "Kaydedilmiş App Store Connect ayarı {path} konumundan yüklendi.",
   "appStoreConnect.note.localConfigSaved":
-    "App Store Connect ayari {path} konumuna kaydedildi.",
+    "App Store Connect ayarı {path} konumuna kaydedildi.",
   "appStoreConnect.warning.credentialsIncomplete":
-    "App Store Connect kimlik bilgileri eksik. ASC_ISSUER_ID, ASC_KEY_ID ve ASC_PRIVATE_KEY veya ASC_PRIVATE_KEY_PATH saglayin.",
+    "App Store Connect kimlik bilgileri eksik. ASC_ISSUER_ID, ASC_KEY_ID ve ASC_PRIVATE_KEY veya ASC_PRIVATE_KEY_PATH sağlayın.",
   "appStoreConnect.warning.localConfigUnreadable":
-    "{path} konumundaki kaydedilmis App Store Connect ayari okunamadi: {message}",
+    "{path} konumundaki kaydedilmiş App Store Connect ayarı okunamadı: {message}",
   "appStoreConnect.warning.localConfigInvalid":
-    "{path} konumundaki kaydedilmis App Store Connect ayari gecersiz: {message}",
+    "{path} konumundaki kaydedilmiş App Store Connect ayarı geçersiz: {message}",
   "appStoreConnect.warning.privateKeyUnreadable":
-    "App Store Connect private key okunamadi: {message}",
+    "App Store Connect private key okunamadı: {message}",
   "appStoreConnect.warning.bundleIdMissing":
-    "App Store Connect uygulamasini cozecek bundle ID bulunamadi. ASC_APP_ID tanimlayin veya bundle ID'yi yerelde saglayin.",
+    "App Store Connect uygulamasını çözecek bundle ID bulunamadı. ASC_APP_ID tanımlayın veya bundle ID'yi yerelde sağlayın.",
   "appStoreConnect.warning.appNotFound":
-    "Hedef uygulama App Store Connect uzerinde bulunamadi.",
+    "Hedef uygulama App Store Connect üzerinde bulunamadı.",
   "appStoreConnect.warning.surfaceUnavailable":
-    "App Store Connect yuzeyi `{surface}` yuklenemedi: {message}",
+    "App Store Connect yüzeyi `{surface}` yüklenemedi: {message}",
   "appStoreConnect.warning.fetchUnavailable":
-    "Bu calisma zamaninda global fetch yok; App Store Connect kontrolleri calisamadi.",
+    "Bu çalışma zamanında global fetch yok; App Store Connect kontrolleri çalışamadı.",
   "appStoreConnect.warning.setupUnavailableNonInteractive":
-    "Etkilesimli App Store Connect kurulumu sadece yerel terminalde kullanilabilir. `preflight scan` komutunu yerelde bir kez calistirin veya ASC_* environment degiskenlerini ayarlayin.",
+    "Etkileşimli App Store Connect kurulumu sadece yerel terminalde kullanılabilir. `preflight scan` komutunu yerelde bir kez çalıştırın veya ASC_* environment değişkenlerini ayarlayın.",
   "appStoreConnect.warning.setupIncomplete":
-    "Etkilesimli App Store Connect kurulumu gerekli alanlardan biri bos oldugu icin tamamlanamadi.",
+    "Etkileşimli App Store Connect kurulumu gerekli alanlardan biri boş olduğu için tamamlanamadı.",
   "appStoreConnect.warning.setupCancelled":
-    "Etkilesimli App Store Connect kurulumu iptal edildi.",
+    "Etkileşimli App Store Connect kurulumu iptal edildi.",
   "appStoreConnect.warning.setupFailed":
-    "Etkilesimli App Store Connect kurulumu basarisiz oldu: {message}",
+    "Etkileşimli App Store Connect kurulumu başarısız oldu: {message}",
   "appStoreConnect.warning.requestFailed":
-    "App Store Connect istegi basarisiz oldu: {message}",
+    "App Store Connect isteği başarısız oldu: {message}",
   "appStoreConnect.prompt.setupIntroOpened":
-    "App Store Connect kimlik bilgileri bulunamadi. App Store Connect API Keys sayfasi tarayicida acildi.\nBir API key olusturun veya indirin, sonra asagidaki bilgileri girin.\nAyarlar {path} konumuna kaydedilecek.\nURL: {url}\n",
+    "App Store Connect kimlik bilgileri bulunamadı. App Store Connect API Keys sayfası tarayıcıda açıldı.\nBir API key oluşturun veya indirin, sonra aşağıdaki bilgileri girin.\nAyarlar {path} konumuna kaydedilecek.\nURL: {url}\n",
   "appStoreConnect.prompt.setupIntroManual":
-    "App Store Connect kimlik bilgileri bulunamadi. App Store Connect API Keys sayfasini acin, bir API key olusturun veya indirin, sonra asagidaki bilgileri girin.\nAyarlar {path} konumuna kaydedilecek.\nURL: {url}\n",
+    "App Store Connect kimlik bilgileri bulunamadı. App Store Connect API Keys sayfasını açın, bir API key oluşturun veya indirin, sonra aşağıdaki bilgileri girin.\nAyarlar {path} konumuna kaydedilecek.\nURL: {url}\n",
   "appStoreConnect.prompt.issuerId": "Issuer ID:",
   "appStoreConnect.prompt.keyId": "Key ID:",
-  "appStoreConnect.prompt.privateKeyPath": "Indirilen .p8 key dosyasinin yolu:",
+  "appStoreConnect.prompt.privateKeyPath": "İndirilen .p8 key dosyasının yolu:",
   "appStoreConnect.prompt.appId":
-    "App ID (opsiyonel, bundle ID ile cozulmesi icin bos birakin):",
+    "App ID (opsiyonel, bundle ID ile çözülmesi için boş bırakın):",
 
-  "missing.demoAccount.label": "Demo hesabi",
+  "missing.demoAccount.label": "Demo hesabı",
   "missing.demoAccount.message":
-    "Reviewer'in kapili akislara girebilmesi icin test kimlik bilgilerini ekleyin.",
+    "Reviewer'ın kapılı akışlara girebilmesi için test kimlik bilgilerini ekleyin.",
   "missing.reviewNotes.label": "Review notes",
   "missing.reviewNotes.message":
-    "Kurulum, kimlik bilgileri ve kapili akislar icin review notes ekleyin.",
-  "missing.loginInstructions.label": "Giris talimatlari",
+    "Kurulum, kimlik bilgileri ve kapılı akışlar için review notes ekleyin.",
+  "missing.loginInstructions.label": "Giriş talimatları",
   "missing.loginInstructions.message":
-    "Reviewer'in nasil giris yapacagini ve ana deneyime nasil ulasacagini yazin.",
-  "missing.contact.label": "Reviewer iletisim bilgisi",
+    "Reviewer'ın nasıl giriş yapacağını ve ana deneyime nasıl ulaşacağını yazın.",
+  "missing.contact.label": "Reviewer iletişim bilgisi",
   "missing.contact.message":
-    "Review sirasinda takip icin yayin iletisim ismi ve e-postasi ekleyin.",
+    "Review sırasında takip için yayın iletişim ismi ve e-postası ekleyin.",
   "missing.screenshots.label": "Screenshot assetleri",
   "missing.screenshots.message":
-    "Screenshot yollarini config'te verin veya App Store screenshot assetlerini repository icinde tutun.",
-  "missing.privacyPolicy.label": "Gizlilik politikasi URL'si",
+    "Screenshot yollarını config'te verin veya App Store screenshot assetlerini repository içinde tutun.",
+  "missing.privacyPolicy.label": "Gizlilik politikası URL'si",
   "missing.privacyPolicy.message":
-    "Yerelde kesfedilemiyorsa override config icinde gizlilik politikasi URL'si ekleyin.",
+    "Yerelde keşfedilemiyorsa override config içinde gizlilik politikası URL'si ekleyin.",
   "missing.nutritionLabel.label": "Privacy nutrition label durumu",
   "missing.nutritionLabel.message":
-    "App Store privacy nutrition label'in tamamlandigini dogrulayin.",
-  "missing.subscriptionTerms.label": "Subscription kosullari bildirimi",
+    "App Store privacy nutrition label'ın tamamlandığını doğrulayın.",
+  "missing.subscriptionTerms.label": "Subscription koşulları bildirimi",
   "missing.subscriptionTerms.message":
-    "Subscription kosullarinin satin alma akisi icinde gorundugunu dogrulayin.",
+    "Subscription koşullarının satın alma akışı içinde göründüğünü doğrulayın.",
   "missing.restorePurchases.label": "Restore purchases aksiyonu",
   "missing.restorePurchases.message":
-    "Kullanicilarin satin alimlari uygulama icinden restore edebildigini dogrulayin.",
+    "Kullanıcıların satın alımları uygulama içinden restore edebildiğini doğrulayın.",
   "missing.freeTrialTerms.label": "Free trial bildirimi",
   "missing.freeTrialTerms.message":
-    "Free trial suresi, yenileme kosullari ve ucret bilgisinin gorundugunu dogrulayin.",
+    "Free trial süresi, yenileme koşulları ve ücret bilgisinin göründüğünü doğrulayın.",
   "missing.ugcModeration.label": "UGC moderasyon bildirimi",
   "missing.ugcModeration.message":
-    "Kullanici uretimli icerik icin moderasyon ve raporlama kontrollerini aciklayin.",
+    "Kullanıcı üretimli içerik için moderasyon ve raporlama kontrollerini açıklayın.",
 
-  "issue.CONFIG_001.title": "Preflight config dosyasi eksik",
+  "issue.CONFIG_001.title": "Preflight config dosyası eksik",
   "issue.CONFIG_001.message":
-    "Preflight `preflight.config.json` bulunamadigi icin gonderim hazirligini degerlendiremiyor.",
+    "Preflight `preflight.config.json` bulunamadığı için gönderim hazırlığını değerlendiremiyor.",
   "issue.CONFIG_001.fix":
-    "Proje kokunde `preflight.config.json` olusturun veya `--config <path>` gecin.",
-  "issue.CONFIG_002.title": "Preflight config dosyasi okunamadi",
+    "Proje kökünde `preflight.config.json` oluşturun veya `--config <path>` geçin.",
+  "issue.CONFIG_002.title": "Preflight config dosyası okunamadı",
   "issue.CONFIG_002.message":
-    "Bir config dosyasi var ancak Preflight diskte okuyamadi.",
+    "Bir config dosyası var ancak Preflight diskte okuyamadı.",
   "issue.CONFIG_002.fix":
-    "Dosya izinlerini ve config yolunun erisilebilir oldugunu dogrulayin.",
-  "issue.CONFIG_003.title": "Preflight config JSON'i gecersiz",
+    "Dosya izinlerini ve config yolunun erişilebilir olduğunu doğrulayın.",
+  "issue.CONFIG_003.title": "Preflight config JSON'ı geçersiz",
   "issue.CONFIG_003.message":
-    "Config dosyasi gecerli JSON olarak parse edilemedi.",
+    "Config dosyası geçerli JSON olarak parse edilemedi.",
   "issue.CONFIG_003.fix":
-    "JSON yazimini duzeltin ve taramayi tekrar calistirin.",
-  "issue.CONFIG_004.title": "Preflight config semasi gecersiz",
+    "JSON yazımını düzeltin ve taramayı tekrar çalıştırın.",
+  "issue.CONFIG_004.title": "Preflight config şeması geçersiz",
   "issue.CONFIG_004.message":
-    "Override config var ancak bir veya daha fazla deger hatali ya da desteklenmiyor.",
+    "Override config var ancak bir veya daha fazla değer hatalı ya da desteklenmiyor.",
   "issue.CONFIG_004.fix":
-    "Override dosyasini dokumante edilen semaya gore guncelleyip yeniden calistirin.",
-  "issue.DISCOVERY_001.title": "Desteklenen bir iOS projesi kesfedilemedi",
+    "Override dosyasını dokümante edilen şemaya göre güncelleyip yeniden çalıştırın.",
+  "issue.DISCOVERY_001.title": "Desteklenen bir iOS projesi keşfedilemedi",
   "issue.DISCOVERY_001.message":
-    "Preflight `{path}` icinde native iOS, Flutter iOS veya React Native iOS projesi bulamadi.",
+    "Preflight `{path}` içinde native iOS, Flutter iOS veya React Native iOS projesi bulamadı.",
   "issue.DISCOVERY_001.fix":
-    "Preflight'i mobil uygulama kokunden calistirin veya desteklenen bir iOS proje dizinine yonlendirin.",
+    "Preflight'i mobil uygulama kökünden çalıştırın veya desteklenen bir iOS proje dizinine yönlendirin.",
   "discovery.warning.configFallback":
-    "Desteklenen yerel bir iOS projesi kesfedilemedi. Tarama sadece config girdileriyle surduruluyor.",
+    "Desteklenen yerel bir iOS projesi keşfedilemedi. Tarama sadece config girdileriyle sürdürülüyor.",
   "discovery.warning.pbxprojUnreadable":
-    "Xcode proje dosyasi var ancak `project.pbxproj` okunamadi.",
+    "Xcode proje dosyası var ancak `project.pbxproj` okunamadı.",
 
-  "issue.REVIEWER_001.title": "Demo hesabi eksik",
+  "issue.REVIEWER_001.title": "Demo hesabı eksik",
   "issue.REVIEWER_001.message":
-    "Uygulama reviewer erisimi gerektiriyor ancak demo hesabi verilmedi.",
+    "Uygulama reviewer erişimi gerektiriyor ancak demo hesabı verilmedi.",
   "issue.REVIEWER_001.fix":
-    "`review.demoAccount.username` ve `review.demoAccount.password` alanlarini veya duz `demoEmail` ve `demoPassword` aliaslarini ekleyin.",
-  "issue.REVIEWER_002.title": "Demo kimlik bilgisi formati gecersiz",
+    "`review.demoAccount.username` ve `review.demoAccount.password` alanlarını veya düz `demoEmail` ve `demoPassword` aliaslarını ekleyin.",
+  "issue.REVIEWER_002.title": "Demo kimlik bilgisi formatı geçersiz",
   "issue.REVIEWER_002.message":
-    "Demo kimlik bilgileri eksik veya App Review icin hatali formatta.",
+    "Demo kimlik bilgileri eksik veya App Review için hatalı formatta.",
   "issue.REVIEWER_002.fix":
-    "Demo hesabi icin bos olmayan bir kullanici/e-posta ve sifre verin.",
-  "issue.REVIEWER_003.title": "Giris akisi dokumante edilmemis",
+    "Demo hesabı için boş olmayan bir kullanıcı/e-posta ve şifre verin.",
+  "issue.REVIEWER_003.title": "Giriş akışı dokümante edilmemiş",
   "issue.REVIEWER_003.message":
-    "Giris gerektiren uygulamalar reviewer'in nasil oturum acacagini aciklamalidir.",
+    "Giriş gerektiren uygulamalar reviewer'ın nasıl oturum açacağını açıklamalıdır.",
   "issue.REVIEWER_003.fix":
-    "Giris adimlarini `review.loginInstructions` alanina ekleyin veya `review.notes` icinde acikca anlatin.",
-  "issue.REVIEWER_004.title": "Reviewer iletisim bilgileri eksik",
+    "Giriş adımlarını `review.loginInstructions` alanına ekleyin veya `review.notes` içinde açıkça anlatın.",
+  "issue.REVIEWER_004.title": "Reviewer iletişim bilgileri eksik",
   "issue.REVIEWER_004.message":
-    "Takip icin App Review tarafinda tam isim ve e-posta yok.",
+    "Takip için App Review tarafında tam isim ve e-posta yok.",
   "issue.REVIEWER_004.fix":
-    "`review.contact.name` ve `review.contact.email` alanlarini doldurun.",
-  "issue.REVIEWER_005.title": "Bolge veya VPN kisitlari dokumante edilmemis",
+    "`review.contact.name` ve `review.contact.email` alanlarını doldurun.",
+  "issue.REVIEWER_005.title": "Bölge veya VPN kısıtları dokümante edilmemiş",
   "issue.REVIEWER_005.message":
-    "Config bolge veya VPN kisiti isaretliyor ancak review notes bunu aciklamiyor.",
+    "Config bölge veya VPN kısıtı işaretliyor ancak review notes bunu açıklamıyor.",
   "issue.REVIEWER_005.fix":
-    "Bolge kisitini veya VPN bagimliligini review notes icinde aciklayin.",
+    "Bölge kısıtını veya VPN bağımlılığını review notes içinde açıklayın.",
 
-  "issue.COMPLETE_001.title": "Placeholder icerik acik",
+  "issue.COMPLETE_001.title": "Placeholder içerik açık",
   "issue.COMPLETE_001.message":
-    "Uygulama placeholder veya demo icerigi kullaniyor olarak isaretlenmis.",
+    "Uygulama placeholder veya demo içeriği kullanıyor olarak işaretlenmiş.",
   "issue.COMPLETE_001.fix":
-    "Prod hazir icerik gonderin veya reviewer-safe tam islevli bir demo veri seti belirtin.",
-  "issue.COMPLETE_002.title": "Bazi ilan edilen ozelliklere erisilemiyor",
+    "Prod hazır içerik gönderin veya reviewer-safe tam işlevli bir demo veri seti belirtin.",
+  "issue.COMPLETE_002.title": "Bazı ilan edilen özelliklere erişilemiyor",
   "issue.COMPLETE_002.message":
-    "Bir veya daha fazla ilan edilen ozellik erisilemez olarak isaretli.",
+    "Bir veya daha fazla ilan edilen özellik erişilemez olarak işaretli.",
   "issue.COMPLETE_002.fix":
-    "Erisilemeyen ozellikleri surumden cikarın veya review icin erisilebilir hale getirin.",
-  "issue.COMPLETE_003.title": "Paywall'a ulasilamiyor",
+    "Erişilemeyen özellikleri sürümden çıkarın veya review için erişilebilir hâle getirin.",
+  "issue.COMPLETE_003.title": "Paywall'a ulaşılamıyor",
   "issue.COMPLETE_003.message":
-    "Uygulamada paywall var ancak reviewer buna guvenilir sekilde ulasamiyor.",
+    "Uygulamada paywall var ancak reviewer buna güvenilir şekilde ulaşamıyor.",
   "issue.COMPLETE_003.fix":
-    "Demo hesap ile paywall'a erisim saglayin ve yolu dokumante edin.",
-  "issue.COMPLETE_004.title": "Kirık navigasyon akisları beyan edilmis",
+    "Demo hesap ile paywall'a erişim sağlayın ve yolu dokümante edin.",
+  "issue.COMPLETE_004.title": "Kırık navigasyon akışları beyan edilmiş",
   "issue.COMPLETE_004.message":
-    "Config ozellik dogrulamasini engelleyecek kirik akislar raporluyor.",
+    "Config özellik doğrulamasını engelleyecek kırık akışlar raporluyor.",
   "issue.COMPLETE_004.fix":
-    "Gonderim oncesi kirik akisları duzeltin veya kaldirin.",
-  "issue.COMPLETE_005.title": "Onboarding harici bir bagimliliga bagli",
+    "Gönderim öncesi kırık akışları düzeltin veya kaldırın.",
+  "issue.COMPLETE_005.title": "Onboarding harici bir bağımlılığa bağlı",
   "issue.COMPLETE_005.message":
-    "Onboarding harici bir bagimlilik olmadan tamamlanamiyor.",
+    "Onboarding harici bir bağımlılık olmadan tamamlanamıyor.",
   "issue.COMPLETE_005.fix":
-    "Harici manuel kurulum gerektirmeyen reviewer-safe bir onboarding yolu saglayin.",
+    "Harici manuel kurulum gerektirmeyen reviewer-safe bir onboarding yolu sağlayın.",
 
-  "issue.META_001.title": "Zorunlu screenshot cihaz kapsami eksik",
+  "issue.META_001.title": "Zorunlu screenshot cihaz kapsamı eksik",
   "issue.META_001.message":
-    "Yapilandirilan screenshot seti zorunlu her cihaz tipini kapsamiyor.",
+    "Yapılandırılan screenshot seti zorunlu her cihaz tipini kapsamıyor.",
   "issue.META_001.fix":
-    "Her zorunlu cihaz tipi icin screenshot ekleyin.",
-  "issue.META_002.title": "Minimum screenshot sayisi saglanmiyor",
+    "Her zorunlu cihaz tipi için screenshot ekleyin.",
+  "issue.META_002.title":
+    "Screenshot dosyaları eksik veya sınırın üzerinde",
   "issue.META_002.message":
-    "Mevcut metadata politikasi icin en az uc iOS screenshot gereklidir.",
-  "issue.META_002.fix": "En az uc screenshot saglayin.",
-  "issue.META_003.title": "Aciklama rakip referansi iceriyor",
+    "App Store Connect, cihaz boyutu ve dil başına 1-10 screenshot kabul eder.",
+  "issue.META_002.fix":
+    "Her cihaz boyutu ve dil için 1-10 screenshot sağlayın.",
+  "issue.META_003.title": "Açıklama rakip referansı içeriyor",
   "issue.META_003.message":
-    "Aciklama rakip marka isimleri iceriyor.",
+    "Açıklama rakip marka isimleri içeriyor.",
   "issue.META_003.fix":
-    "App Store aciklamalarindan rakip referanslarini kaldirin.",
-  "issue.META_004.title": "Baslik 30 karakteri asiyor",
+    "App Store açıklamalarından rakip referanslarını kaldırın.",
+  "issue.META_004.title": "Başlık 30 karakteri aşıyor",
   "issue.META_004.message":
-    "En az bir uygulama basligi App Store baslik limitini asiyor.",
-  "issue.META_004.fix": "Tum basliklari 30 karakter icinde tutun.",
-  "issue.META_005.title": "Alt baslik 30 karakteri asiyor",
+    "En az bir uygulama başlığı App Store başlık limitini aşıyor.",
+  "issue.META_004.fix": "Tüm başlıkları 30 karakter içinde tutun.",
+  "issue.META_005.title": "Alt başlık 30 karakteri aşıyor",
   "issue.META_005.message":
-    "En az bir alt baslik App Store alt baslik limitini asiyor.",
-  "issue.META_005.fix": "Tum alt basliklari 30 karakter icinde tutun.",
-  "issue.META_006.title": "Anahtar kelimeler 100 karakteri asiyor",
+    "En az bir alt başlık App Store alt başlık limitini aşıyor.",
+  "issue.META_005.fix": "Tüm alt başlıkları 30 karakter içinde tutun.",
+  "issue.META_006.title":
+    "Anahtar kelimeler 100 baytı aşıyor",
   "issue.META_006.message":
-    "En az bir anahtar kelime alani App Store limitini asiyor.",
+    "En az bir anahtar kelime alanı 100 baytlık App Store sınırını aşıyor. Aksanlı ve Latin dışı karakterler birden fazla bayt kaplar.",
   "issue.META_006.fix":
-    "Her anahtar kelime dizisini en fazla 100 karakterde tutun.",
-  "issue.META_007.title": "Aciklamada fiyat iddialari var",
+    "Her anahtar kelime dizisini en fazla 100 baytta tutun.",
+  "issue.META_007.title": "Açıklamada fiyat iddiaları var",
   "issue.META_007.message":
-    "Aciklama red riskini artiran fiyat veya promosyon iddialari iceriyor.",
+    "Açıklama red riskini artıran fiyat veya promosyon iddiaları içeriyor.",
   "issue.META_007.fix":
-    "App Store aciklamalarindan fiyat iddialarini kaldirin.",
-  "issue.META_008.title": "Lokalizasyon kapsami eksik",
+    "App Store açıklamalarından fiyat iddialarını kaldırın.",
+  "issue.META_008.title": "Lokalizasyon kapsamı eksik",
   "issue.META_008.message":
-    "Birincil pazarlar icin eslesen metadata lokalizasyonlari eksik.",
+    "Birincil pazarlar için eşleşen metadata lokalizasyonları eksik.",
   "issue.META_008.fix":
-    "Her birincil pazar icin lokalize metadata ekleyin.",
+    "Her birincil pazar için lokalize metadata ekleyin.",
 
-  "issue.PRIVACY_001.title": "Gizlilik politikasi URL'si eksik veya erisilemez",
+  "issue.PRIVACY_001.title": "Gizlilik politikası URL'si eksik veya erişilemez",
   "issue.PRIVACY_001.message":
-    "Gizlilik politikasi URL'si eksik, gecersiz veya erisilemez olarak isaretlenmis.",
+    "Gizlilik politikası URL'si eksik, geçersiz veya erişilemez olarak işaretlenmiş.",
   "issue.PRIVACY_001.fix":
-    "Gecerli bir gizlilik politikasi URL'si verin ve erisilebilir oldugunu dogrulayin.",
+    "Geçerli bir gizlilik politikası URL'si verin ve erişilebilir olduğunu doğrulayın.",
   "issue.PRIVACY_002.title": "Privacy nutrition label eksik",
   "issue.PRIVACY_002.message":
-    "Config privacy nutrition label'in tamamlanmadigini belirtiyor.",
+    "Config privacy nutrition label'ın tamamlanmadığını belirtiyor.",
   "issue.PRIVACY_002.fix":
-    "Gonderim oncesi App Store privacy nutrition label'i tamamlayin.",
-  "issue.PRIVACY_003.title": "Tracking kullanim aciklamasi eksik",
+    "Gönderim öncesi App Store privacy nutrition label'ı tamamlayın.",
+  "issue.PRIVACY_003.title": "Tracking kullanım açıklaması eksik",
   "issue.PRIVACY_003.message":
-    "Tracking acik ancak gerekli kullanim aciklamasi eksik.",
+    "Tracking açık ancak gerekli kullanım açıklaması eksik.",
   "issue.PRIVACY_003.fix":
-    "`NSUserTrackingUsageDescription` ekleyin ve mevcut oldugunu dogrulayin.",
-  "issue.PRIVACY_004.title": "Required reason API'ler beyan edilmemis",
+    "`NSUserTrackingUsageDescription` ekleyin ve mevcut olduğunu doğrulayın.",
+  "issue.PRIVACY_004.title": "Required reason API'ler beyan edilmemiş",
   "issue.PRIVACY_004.message":
     "Privacy manifest gerekli reason API'leri beyan etmiyor.",
   "issue.PRIVACY_004.fix":
-    "Privacy manifest icinde required reason API'leri beyan edin.",
+    "Privacy manifest içinde required reason API'leri beyan edin.",
   "issue.PRIVACY_005.title":
-    "Veri toplama nutrition label ile uyusmuyor",
+    "Veri toplama nutrition label ile uyuşmuyor",
   "issue.PRIVACY_005.message":
-    "Config veri toplamanin beyan edilen nutrition label ile eslesmedigini gosteriyor.",
+    "Config veri toplamanın beyan edilen nutrition label ile eşleşmediğini gösteriyor.",
   "issue.PRIVACY_005.fix":
-    "Toplanan veriyi nutrition label beyanlariyla hizalayin.",
+    "Toplanan veriyi nutrition label beyanlarıyla hizalayın.",
 
-  "issue.IAP_001.title": "IAP urunleri reviewer tarafindan erisilemez",
+  "issue.IAP_001.title": "IAP ürünleri reviewer tarafından erişilemez",
   "issue.IAP_001.message":
-    "En az bir uygulama ici satin alim reviewer tarafindan ulasilamaz durumda.",
+    "En az bir uygulama içi satın alım reviewer tarafından ulaşılamaz durumda.",
   "issue.IAP_001.fix":
-    "Her ilan edilen IAP'i review build icinde erisilebilir hale getirin ve yolu dokumante edin.",
-  "issue.IAP_002.title": "Subscription kosullari gosterilmiyor",
+    "Her ilan edilen IAP'i review build içinde erişilebilir hâle getirin ve yolu dokümante edin.",
+  "issue.IAP_002.title": "Subscription koşulları gösterilmiyor",
   "issue.IAP_002.message":
-    "Subscription urunleri var ancak gerekli kosullar gosterilmiyor.",
+    "Subscription ürünleri var ancak gerekli koşullar gösterilmiyor.",
   "issue.IAP_002.fix":
-    "Subscription kosullarini paywall veya satin alma akisinda acikca gosterin.",
-  "issue.IAP_003.title": "Harici odeme linkleri mevcut",
+    "Subscription koşullarını paywall veya satın alma akışında açıkça gösterin.",
+  "issue.IAP_003.title": "Harici ödeme linkleri mevcut",
   "issue.IAP_003.message":
-    "Config uygulamada harici odeme linkleri oldugunu gosteriyor.",
+    "Harici ödeme linkleri ABD mağazasında serbesttir. Diğer mağazalarda onaylı bir entitlement gerekir.",
   "issue.IAP_003.fix":
-    "iOS uygulamasindan harici odeme linklerini kaldirin.",
+    "Harici ödeme linklerini ABD mağazasıyla sınırlayın veya uygun bölgeler için StoreKit External Purchase Link Entitlement başvurusu yapın.",
   "issue.IAP_004.title": "Restore purchases eksik",
   "issue.IAP_004.message":
-    "Uygulama ici satin alim acik ancak restore purchases mevcut degil.",
-  "issue.IAP_004.fix": "Kullanicilar icin restore purchases aksiyonu ekleyin.",
-  "issue.IAP_005.title": "Free trial kosullari eksik",
+    "Uygulama içi satın alım açık ancak restore purchases mevcut değil.",
+  "issue.IAP_004.fix": "Kullanıcılar için restore purchases aksiyonu ekleyin.",
+  "issue.IAP_005.title": "Free trial koşulları eksik",
   "issue.IAP_005.message":
-    "Free trial sunuluyor ancak aciklama kosullari eksik.",
+    "Free trial sunuluyor ancak açıklama koşulları eksik.",
   "issue.IAP_005.fix":
-    "Free trial suresi, yenileme kosullari ve ucreti acikca gosterin.",
+    "Free trial süresi, yenileme koşulları ve ücreti açıkça gösterin.",
 
-  "issue.CONTENT_001.title": "Yas siniri icerikle uyusmuyor",
+  "issue.CONTENT_001.title": "Yaş sınırı içerikle uyuşmuyor",
   "issue.CONTENT_001.message":
-    "Beyan edilen yas siniri onerilen icerik derecesinden daha dusuk.",
+    "Beyan edilen yaş sınırı önerilen içerik derecesinden daha düşük.",
   "issue.CONTENT_001.fix":
-    "App Store yas sinirini yukselin veya hassas icerigi azaltin.",
-  "issue.CONTENT_002.title": "UGC moderasyonu beyan edilmemis",
+    "App Store yaş sınırını yükseltin veya hassas içeriği azaltın.",
+  "issue.CONTENT_002.title": "UGC moderasyonu beyan edilmemiş",
   "issue.CONTENT_002.message":
-    "Kullanici uretimli icerik var ancak moderasyon beyan edilmemis.",
+    "Yapay zekâ ile üretilenler dahil kullanıcı üretimli içerik var ancak moderasyon beyan edilmemiş.",
   "issue.CONTENT_002.fix":
-    "Kullanici uretimli icerik icin moderasyon ve raporlama kontrollerini aciklayin."
+    "İçerik filtreleme, şikâyet, kullanıcı engelleme ve açık iletişim bilgisi sağlayın.",
+
+  "issue.COMPLETE_006.title":
+    "Deployment target iOS 13'ün altında",
+  "issue.COMPLETE_006.message":
+    "App Store Connect, iOS 13'ten eski sürümleri hedefleyen yüklemeleri reddeder.",
+  "issue.COMPLETE_006.fix":
+    "`IPHONEOS_DEPLOYMENT_TARGET` değerini 13.0 veya üstüne çıkarın. Nisan 2027 şartı için 15.0 kullanın.",
+  "issue.COMPLETE_007.title":
+    "Deployment target Nisan 2027'den itibaren iOS 15 olmalı",
+  "issue.COMPLETE_007.message":
+    "Nisan 2027'den itibaren yüklemeler iOS 15 veya üstünü hedeflemeli ve iOS 27 SDK veya üstünü kullanmalıdır.",
+  "issue.COMPLETE_007.fix":
+    "`IPHONEOS_DEPLOYMENT_TARGET` değerini 15.0 veya üstüne çıkarmayı planlayın.",
+  "issue.PRIVACY_006.title":
+    "Uygulama içi hesap silme eksik",
+  "issue.PRIVACY_006.message":
+    "Hesap oluşturmayı destekleyen uygulamalar, uygulama içinde hesap silme de sunmalıdır.",
+  "issue.PRIVACY_006.fix":
+    "Uygulama içine hesap silme seçeneği ekleyin.",
+  "issue.PRIVACY_007.title":
+    "Üçüncü taraf yapay zekâ paylaşımı için izin eksik",
+  "issue.PRIVACY_007.message":
+    "Kişisel veriler açık izin olmadan üçüncü taraf yapay zekâ ile paylaşılıyor.",
+  "issue.PRIVACY_007.fix":
+    "Paylaşımı açıklayın ve kişisel veri göndermeden önce açık izin alın.",
+  "issue.CONTENT_003.title":
+    "Yaş sınırı artık kullanılmayan bir değer",
+  "issue.CONTENT_003.message":
+    "Güncel global App Store yaş sınırları 4+, 9+, 13+, 16+ ve 18+.",
+  "issue.CONTENT_003.fix":
+    "App Store Connect'te güncellenen yaş sınırı sorularını yanıtlayın ve yeni değeri beyan edin."
 };
 
 const germanMessages: MessageCatalog = {

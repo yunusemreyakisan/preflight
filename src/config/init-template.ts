@@ -1,51 +1,65 @@
-import type { Translator } from "../types";
-
-export function createInitConfigTemplate(translator: Translator): string {
+/**
+ * Every value starts as null, which means "not answered". Example values would
+ * be read as facts and make unchecked rules look verified.
+ */
+export function createInitConfigTemplate(): string {
   const config = {
     submission: {
-      primaryMarkets: ["en-US", "tr-TR"]
+      primaryMarkets: null
     },
     appCapabilities: {
-      loginRequired: true,
-      placeholderContentPresent: false,
-      inaccessibleFeatures: [],
-      brokenFlows: [],
-      onboardingRequiresExternalDependency: false,
-      regionRestricted: false,
-      regionRestrictionNotes: "",
-      vpnRequired: false,
-      ugcPresent: false
+      loginRequired: null,
+      accountCreationPresent: null,
+      accountDeletionPresent: null,
+      paywallPresent: null,
+      paywallReachable: null,
+      placeholderContentPresent: null,
+      inaccessibleFeatures: null,
+      brokenFlows: null,
+      onboardingRequiresExternalDependency: null,
+      regionRestricted: null,
+      regionRestrictionNotes: null,
+      vpnRequired: null,
+      ugcPresent: null
     },
     review: {
-      demoAccountRequired: true,
       demoAccount: {
-        username: "reviewer@example.com",
-        password: "password123",
-        notes: ""
+        username: null,
+        password: null
       },
       contact: {
-        name: translator.t("template.init.contactName"),
-        email: "mobile@example.com",
-        phone: ""
+        name: null,
+        email: null
       },
-      notes: translator.t("template.init.reviewNotes"),
-      loginInstructions: translator.t("template.init.loginInstructions"),
-      internetRequired: true
+      notes: null,
+      loginInstructions: null
+    },
+    metadata: {
+      subtitle: null,
+      description: null,
+      keywords: null
     },
     privacy: {
-      policyUrl: "https://example.com/privacy",
-      nutritionLabelComplete: true
+      policyUrl: null,
+      nutritionLabelComplete: null,
+      dataCollectionMatchesLabel: null,
+      requiredReasonApisDeclared: null,
+      trackingUsed: null,
+      thirdPartyAiSharing: null,
+      thirdPartyAiConsentPresent: null
     },
     business: {
-      subscriptionTermsDisplayed: true,
-      restorePurchasesPresent: true,
-      offersFreeTrial: false,
-      freeTrialTermsDisplayed: false
+      hasIap: null,
+      subscriptionTermsDisplayed: null,
+      restorePurchasesPresent: null,
+      offersFreeTrial: null,
+      freeTrialTermsDisplayed: null,
+      externalPaymentLinksPresent: null
     },
     content: {
-      ageRatingDeclared: 4,
-      ageRatingRecommended: 4,
-      ugcModerationDeclared: false
+      ageRatingDeclared: null,
+      ageRatingRecommended: null,
+      ugcModerationDeclared: null
     }
   };
 

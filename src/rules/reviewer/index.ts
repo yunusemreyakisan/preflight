@@ -1,7 +1,7 @@
 import type { RuleDefinition } from "../../types";
 import type { ScanInput } from "../../scanner/build-scan-input";
 
-const LAST_VERIFIED = "2026-03-23";
+const LAST_VERIFIED = "2027-01-01";
 
 export const reviewerRules: RuleDefinition<ScanInput>[] = [
   {

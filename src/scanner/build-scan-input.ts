@@ -18,6 +18,11 @@ function normalizeText(value: string): string {
   return value.trim().toLowerCase();
 }
 
+// Lets "giriş" and "bölge" match their unaccented keyword patterns.
+function foldAccents(value: string): string {
+  return value.normalize("NFD").replace(/\p{M}/gu, "").replace(/ı/g, "i");
+}
+
 function uniqueStrings(values: string[]): string[] {
   return [...new Set(values.filter(Boolean))];
 }
@@ -263,15 +268,12 @@ export function buildScanInput(options: {
     ...config.submission.primaryMarkets,
     ...config.metadata.primaryMarkets
   ]);
-  const paywallDocumented = /paywall|subscription|premium|purchase|upgrade|unlock/.test(
-    `${reviewNotesNormalized} ${loginInstructionsNormalized}`
-  );
-  const loginDocumented = /login|log in|sign in|oturum|giris/.test(
-    `${reviewNotesNormalized} ${loginInstructionsNormalized}`
-  );
+  const reviewerText = foldAccents(`${reviewNotesNormalized} ${loginInstructionsNormalized}`);
+  const paywallDocumented = /paywall|subscription|premium|purchase|upgrade|unlock/.test(reviewerText);
+  const loginDocumented = /login|log in|sign in|oturum|giris/.test(reviewerText);
   const regionRestrictionDocumented = /vpn|region|country|availability|ulke|bolge/.test(
-    `${reviewNotesNormalized} ${loginInstructionsNormalized} ${normalizeText(
-      config.appCapabilities.regionRestrictionNotes
+    `${reviewerText} ${foldAccents(
+      normalizeText(config.appCapabilities.regionRestrictionNotes)
     )}`
   );
 

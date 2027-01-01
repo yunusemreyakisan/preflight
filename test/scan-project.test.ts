@@ -344,7 +344,7 @@ describe("scanProject", () => {
     expect(result.exit_code).toBe(0);
     expect(result.blocking_issues).toHaveLength(0);
     expect(result.warnings).toHaveLength(0);
-    expect(result.passed_checks).toHaveLength(30);
+    expect(result.passed_checks).toHaveLength(35);
     expect(result.discovery.project_type).toBe("unknown");
     expect(
       result.discovery.warnings.some((warning) =>
@@ -491,8 +491,8 @@ describe("scanProject", () => {
       lang: "tr"
     });
 
-    expect(output).toContain("App Store gonderim risk motoru");
-    expect(output).toContain("Gonderim Yuzeyi");
+    expect(output).toContain("GÖNDERİME HAZIR");
+    expect(output).toContain("Gizlilik");
   });
 
   it("returns the v0.4 JSON shape", async () => {
@@ -517,7 +517,7 @@ describe("scanProject", () => {
     const parsed = JSON.parse(output);
 
     expect(parsed.risk_level).toBe("LOW");
-    expect(parsed.passed_checks).toHaveLength(30);
+    expect(parsed.passed_checks).toHaveLength(35);
     expect(parsed.review_readiness.status).toBe("complete");
     expect(parsed.app_store_connect.status).toBe("unavailable");
     expect(parsed.app_store_connect.warnings).toContain(
@@ -1035,14 +1035,11 @@ describe("scanProject", () => {
       })
     );
 
-    expect(output).toContain("🧭 Submission Surface");
-    expect(output).toContain("🧾 REVIEW READINESS");
-    expect(output).toContain("🔌 APP STORE CONNECT");
-    expect(output).toContain("🏁 Verdict");
-    expect(output).toContain("🪜 Next Steps");
-    expect(output).toContain("🚀 READY TO SUBMIT");
-    expect(output).toContain("⏭️ SOON Set up App Store Connect access");
-    expect(output).toContain("✅ OK");
+    expect(output).toContain("✓ READY TO SUBMIT");
+    expect(output).toContain("✓ Privacy");
+    expect(output).toContain("Set up App Store Connect access");
+    expect(output).toContain("--verbose");
+    expect(output).not.toMatch(/\p{Emoji_Presentation}/u);
   });
 
   it("supports explicit plain output", async () => {
@@ -1065,13 +1062,9 @@ describe("scanProject", () => {
       plain: true
     });
 
-    expect(output).toContain("Submission Surface");
-    expect(output).toContain("READY TO SUBMIT");
-    expect(output).toContain("Next Steps");
-    expect(output).toContain("SOON Set up App Store Connect access");
-    expect(output).not.toContain("🧭");
-    expect(output).not.toContain("✅");
-    expect(output).not.toContain("🚀");
+    expect(output).toContain("OK READY TO SUBMIT");
+    expect(output).toContain("Set up App Store Connect access");
+    expect(output).not.toContain("✓");
     expect(output.includes("\u001b[")).toBe(false);
   });
 
@@ -1080,7 +1073,7 @@ describe("scanProject", () => {
     createdDirs.push(projectDir);
     const ascConfigPath = path.join(projectDir, ".preflight-home", "app-store-connect.json");
     const config = buildValidConfig();
-    const latestVersion = "0.5.2";
+    const latestVersion = "99.0.0";
     writeConfig(projectDir, config);
     writeScreenshots(
       projectDir,
@@ -1107,7 +1100,7 @@ describe("scanProject", () => {
     );
   });
 
-  it("adds a concise next steps summary to ci output", async () => {
+  it("adds follow-ups to ci output", async () => {
     const projectDir = createTempProject();
     createdDirs.push(projectDir);
     const ascConfigPath = path.join(projectDir, ".preflight-home", "app-store-connect.json");
@@ -1127,8 +1120,8 @@ describe("scanProject", () => {
       ci: true
     });
 
-    expect(output).toContain("Next Steps:");
-    expect(output).toContain("[SOON] Set up App Store Connect access");
+    expect(output).toContain("LOW (0/100) READY TO SUBMIT");
+    expect(output).toContain("NOTE Set up App Store Connect access");
   });
 
   it("appends update guidance to ci output when a newer CLI version exists", async () => {
@@ -1136,7 +1129,7 @@ describe("scanProject", () => {
     createdDirs.push(projectDir);
     const ascConfigPath = path.join(projectDir, ".preflight-home", "app-store-connect.json");
     const config = buildValidConfig();
-    const latestVersion = "0.5.2";
+    const latestVersion = "99.0.0";
     writeConfig(projectDir, config);
     writeScreenshots(
       projectDir,
@@ -1168,7 +1161,7 @@ describe("scanProject", () => {
     createdDirs.push(projectDir);
     const ascConfigPath = path.join(projectDir, ".preflight-home", "app-store-connect.json");
     const config = buildValidConfig();
-    const updateCheckFetchImpl = createUpdateCheckFetchMock("0.5.2");
+    const updateCheckFetchImpl = createUpdateCheckFetchMock("99.0.0");
     writeConfig(projectDir, config);
     writeScreenshots(
       projectDir,
@@ -1193,15 +1186,15 @@ describe("scanProject", () => {
 });
 
 describe("auxiliary commands", () => {
-  it("lists 30 bundled rules", () => {
-    expect(RULE_REGISTRY).toHaveLength(30);
+  it("lists 35 bundled rules", () => {
+    expect(RULE_REGISTRY).toHaveLength(35);
 
     const { output } = runRules({
       json: true
     });
     const parsed = JSON.parse(output);
 
-    expect(parsed.rules).toHaveLength(30);
+    expect(parsed.rules).toHaveLength(35);
   });
 
   it("supports at least 10 locales including English and Turkish", () => {
@@ -1229,10 +1222,10 @@ describe("auxiliary commands", () => {
     });
 
     expect(exitCode).toBe(0);
-    expect(output).toContain("Review Readiness");
+    expect(output).toContain("REVIEW READINESS TAM");
   });
 
-  it("renders branded review readiness output with emoji accents", async () => {
+  it("renders branded review readiness output", async () => {
     const projectDir = createTempProject();
     createdDirs.push(projectDir);
     const config = buildValidConfig();
@@ -1252,21 +1245,18 @@ describe("auxiliary commands", () => {
       })
     );
 
-    expect(output).toContain("🧾 REVIEW READINESS");
-    expect(output).toContain("🏁 Verdict");
-    expect(output).toContain("✅ REVIEW READINESS IS COMPLETE");
-    expect(output).toContain("✅ OK");
+    expect(output).toContain("✓ REVIEW READINESS IS COMPLETE");
   });
 
-  it("renders branded rules output with emoji heading", () => {
+  it("renders branded rules output", () => {
     const output = stripAnsi(
       formatRulesTable(RULE_REGISTRY, createTranslator("en"), {
         outputMode: "branded"
       })
     );
 
-    expect(output).toContain("📚 ACTIVE RULES");
-    expect(output).toContain("30 bundled rules");
+    expect(output).toContain("Privacy");
+    expect(output).toContain("35 bundled rules");
   });
 
   it("creates a starter config with init", () => {
@@ -1283,7 +1273,7 @@ describe("auxiliary commands", () => {
     const parsed = JSON.parse(fs.readFileSync(outputPath, "utf8"));
 
     expect(parsed.app).toBeUndefined();
-    expect(parsed.review.demoAccount.username).toBe("reviewer@example.com");
+    expect(parsed.review.demoAccount.username).toBeNull();
   });
 
   it("creates missing parent directories for nested init output paths", () => {

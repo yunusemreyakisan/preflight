@@ -1,12 +1,12 @@
 import type { RuleDefinition } from "../../types";
 import type { ScanInput } from "../../scanner/build-scan-input";
 
-const LAST_VERIFIED = "2026-03-23";
+const LAST_VERIFIED = "2027-01-01";
 
 export const privacyRules: RuleDefinition<ScanInput>[] = [
   {
     id: "PRIVACY_001",
-    guideline: "5.1 Privacy",
+    guideline: "5.1.1(i) Privacy Policies",
     category: "privacy",
     severity: "high",
     lastVerified: LAST_VERIFIED,
@@ -44,7 +44,7 @@ export const privacyRules: RuleDefinition<ScanInput>[] = [
   },
   {
     id: "PRIVACY_003",
-    guideline: "5.1 Privacy",
+    guideline: "5.1.2(i) Data Use and Sharing",
     category: "privacy",
     severity: "high",
     lastVerified: LAST_VERIFIED,
@@ -86,6 +86,38 @@ export const privacyRules: RuleDefinition<ScanInput>[] = [
     evaluate(input) {
       return input.isFieldKnown("privacy.dataCollectionMatchesLabel") &&
         !input.config.privacy.dataCollectionMatchesLabel
+        ? { passed: false }
+        : { passed: true };
+    }
+  },
+  {
+    id: "PRIVACY_006",
+    guideline: "5.1.1(v) Account Sign-In",
+    category: "privacy",
+    severity: "high",
+    lastVerified: LAST_VERIFIED,
+    titleKey: "issue.PRIVACY_006.title",
+    messageKey: "issue.PRIVACY_006.message",
+    fixKey: "issue.PRIVACY_006.fix",
+    evaluate(input) {
+      return input.config.appCapabilities.accountCreationPresent &&
+        input.isFieldExplicitlyFalse("appCapabilities.accountDeletionPresent")
+        ? { passed: false }
+        : { passed: true };
+    }
+  },
+  {
+    id: "PRIVACY_007",
+    guideline: "5.1.2(i) Data Use and Sharing",
+    category: "privacy",
+    severity: "high",
+    lastVerified: LAST_VERIFIED,
+    titleKey: "issue.PRIVACY_007.title",
+    messageKey: "issue.PRIVACY_007.message",
+    fixKey: "issue.PRIVACY_007.fix",
+    evaluate(input) {
+      return input.config.privacy.thirdPartyAiSharing &&
+        input.isFieldExplicitlyFalse("privacy.thirdPartyAiConsentPresent")
         ? { passed: false }
         : { passed: true };
     }

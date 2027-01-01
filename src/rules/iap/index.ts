@@ -1,12 +1,12 @@
 import type { RuleDefinition } from "../../types";
 import type { ScanInput } from "../../scanner/build-scan-input";
 
-const LAST_VERIFIED = "2026-03-23";
+const LAST_VERIFIED = "2027-01-01";
 
 export const iapRules: RuleDefinition<ScanInput>[] = [
   {
     id: "IAP_001",
-    guideline: "3.1.2 Subscriptions",
+    guideline: "2.1(b) In-App Purchases",
     category: "business-iap",
     severity: "high",
     lastVerified: LAST_VERIFIED,
@@ -33,7 +33,7 @@ export const iapRules: RuleDefinition<ScanInput>[] = [
   },
   {
     id: "IAP_002",
-    guideline: "3.1.2 Subscriptions",
+    guideline: "3.1.2(c) Subscription Information",
     category: "business-iap",
     severity: "high",
     lastVerified: LAST_VERIFIED,
@@ -50,9 +50,9 @@ export const iapRules: RuleDefinition<ScanInput>[] = [
   },
   {
     id: "IAP_003",
-    guideline: "3.1 Payments",
+    guideline: "3.1.1(a) Other Purchase Methods",
     category: "business-iap",
-    severity: "high",
+    severity: "medium",
     lastVerified: LAST_VERIFIED,
     titleKey: "issue.IAP_003.title",
     messageKey: "issue.IAP_003.message",
@@ -65,7 +65,7 @@ export const iapRules: RuleDefinition<ScanInput>[] = [
   },
   {
     id: "IAP_004",
-    guideline: "3.1.2 Subscriptions",
+    guideline: "3.1.1 In-App Purchase",
     category: "business-iap",
     severity: "medium",
     lastVerified: LAST_VERIFIED,

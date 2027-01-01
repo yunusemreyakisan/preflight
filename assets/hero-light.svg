@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="816" height="718" viewBox="0 0 816 718" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15">
+<rect x="0.5" y="0.5" width="815" height="717" rx="12" fill="#ffffff" stroke="#d1d9e0"/>
+<circle cx="24" cy="23" r="6" fill="#d1d9e0"/><circle cx="44" cy="23" r="6" fill="#d1d9e0"/><circle cx="64" cy="23" r="6" fill="#d1d9e0"/>
+<text x="48" y="66" fill="#1f2328" textLength="261" xml:space="preserve">$ npx @yakisan/preflight scan</text>
+<text x="48" y="112" fill="#0969da" font-weight="600" textLength="81" xml:space="preserve">preflight</text><text x="138" y="112" fill="#6e7781" textLength="45" xml:space="preserve">0.6.0</text><text x="210" y="112" fill="#1f2328" textLength="207" xml:space="preserve">Fieldnotes · Native iOS</text>
+<text x="48" y="158" fill="#cf222e" textLength="9" xml:space="preserve">✕</text><text x="66" y="158" fill="#cf222e" font-weight="600" textLength="189" xml:space="preserve">BLOCK THIS SUBMISSION</text><text x="282" y="158" fill="#1f2328" textLength="99" xml:space="preserve">risk 56/100</text>
+<text x="66" y="181" fill="#6e7781" textLength="333" xml:space="preserve">3 passed · 30 not verified · 3 to fix</text>
+<text x="48" y="227" fill="#1f2328" font-weight="600" textLength="54" xml:space="preserve">To fix</text>
+<text x="48" y="250" fill="#cf222e" textLength="9" xml:space="preserve">✕</text><text x="66" y="250" fill="#1f2328" textLength="306" xml:space="preserve">In-app account deletion is missing</text><text x="390" y="250" fill="#6e7781" textLength="99" xml:space="preserve">PRIVACY_006</text>
+<text x="66" y="273" fill="#6e7781" textLength="414" xml:space="preserve">Add an account deletion option inside the app.</text>
+<text x="66" y="296" fill="#6e7781" textLength="567" xml:space="preserve">https://developer.apple.com/app-store/review/guidelines/#5.1.1v</text>
+<text x="48" y="319" fill="#9a6700" textLength="9" xml:space="preserve">▲</text><text x="66" y="319" fill="#1f2328" textLength="432" xml:space="preserve">Deployment target must be iOS 15 from April 2027</text><text x="516" y="319" fill="#6e7781" textLength="108" xml:space="preserve">COMPLETE_007</text>
+<text x="66" y="342" fill="#6e7781" textLength="540" xml:space="preserve">Plan to raise `IPHONEOS_DEPLOYMENT_TARGET` to 15.0 or later.</text>
+<text x="66" y="365" fill="#1f2328" textLength="90" xml:space="preserve">- iOS 14.0</text>
+<text x="66" y="388" fill="#6e7781" textLength="441" xml:space="preserve">https://developer.apple.com/app-store/submitting/</text>
+<text x="48" y="411" fill="#9a6700" textLength="9" xml:space="preserve">▲</text><text x="66" y="411" fill="#1f2328" textLength="189" xml:space="preserve">Missing: Review notes</text><text x="273" y="411" fill="#6e7781" textLength="108" xml:space="preserve">review.notes</text>
+<text x="66" y="434" fill="#6e7781" textLength="594" xml:space="preserve">Add review notes that explain setup, credentials, and gated flows.</text>
+<text x="48" y="480" fill="#1f2328" font-weight="600" textLength="90" xml:space="preserve">Next steps</text>
+<text x="48" y="503" fill="#6e7781" textLength="9" xml:space="preserve">-</text><text x="66" y="503" fill="#1f2328" textLength="693" xml:space="preserve">Verify 30 more checks: Fill in the missing values in `preflight.config.json`.</text>
+<text x="66" y="526" fill="#1f2328" textLength="306" xml:space="preserve">Run with `--verbose` to list them.</text>
+<text x="48" y="572" fill="#9a6700" textLength="9" xml:space="preserve">▲</text><text x="66" y="572" fill="#1f2328" textLength="171" xml:space="preserve">Reviewer Access 1/5</text><text x="309" y="572" fill="#9a6700" textLength="9" xml:space="preserve">▲</text><text x="327" y="572" fill="#1f2328" textLength="180" xml:space="preserve">App Completeness 2/7</text>
+<text x="48" y="595" fill="#6e7781" textLength="9" xml:space="preserve">–</text><text x="66" y="595" fill="#6e7781" textLength="108" xml:space="preserve">Metadata 1/8</text><text x="309" y="595" fill="#cf222e" textLength="9" xml:space="preserve">✕</text><text x="327" y="595" fill="#1f2328" textLength="99" xml:space="preserve">Privacy 1/7</text>
+<text x="48" y="618" fill="#6e7781" textLength="9" xml:space="preserve">–</text><text x="66" y="618" fill="#6e7781" textLength="162" xml:space="preserve">Business / IAP 0/5</text><text x="309" y="618" fill="#6e7781" textLength="9" xml:space="preserve">–</text><text x="327" y="618" fill="#6e7781" textLength="216" xml:space="preserve">Content / Age Rating 0/3</text>
+<text x="48" y="641" fill="#6e7781" textLength="9" xml:space="preserve">–</text><text x="66" y="641" fill="#6e7781" textLength="153" xml:space="preserve">App Store Connect</text>
+<text x="48" y="687" fill="#6e7781" textLength="531" xml:space="preserve">Run with --verbose for evidence and suggested review notes.</text>
+</svg>

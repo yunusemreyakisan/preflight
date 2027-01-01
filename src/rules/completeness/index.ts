@@ -1,7 +1,17 @@
 import type { RuleDefinition } from "../../types";
 import type { ScanInput } from "../../scanner/build-scan-input";
 
-const LAST_VERIFIED = "2026-03-23";
+const LAST_VERIFIED = "2027-01-01";
+
+// https://developer.apple.com/news/upcoming-requirements/
+const MINIMUM_IOS_TARGET = 13;
+// Applies from April 2027: https://developer.apple.com/app-store/submitting/
+const UPCOMING_MINIMUM_IOS_TARGET = 15;
+
+function getDeploymentTarget(input: ScanInput): number | undefined {
+  const target = Number.parseFloat(input.config.submission.deploymentTarget);
+  return Number.isNaN(target) ? undefined : target;
+}
 
 export const completenessRules: RuleDefinition<ScanInput>[] = [
   {
@@ -94,6 +104,42 @@ export const completenessRules: RuleDefinition<ScanInput>[] = [
         "appCapabilities.onboardingRequiresExternalDependency"
       )
         ? { passed: false }
+        : { passed: true };
+    }
+  },
+  {
+    id: "COMPLETE_006",
+    guideline: "App Store Upload Requirements",
+    category: "app-completeness",
+    severity: "high",
+    lastVerified: LAST_VERIFIED,
+    titleKey: "issue.COMPLETE_006.title",
+    messageKey: "issue.COMPLETE_006.message",
+    fixKey: "issue.COMPLETE_006.fix",
+    evaluate(input) {
+      const target = getDeploymentTarget(input);
+
+      return target !== undefined && target < MINIMUM_IOS_TARGET
+        ? { passed: false, details: [`iOS ${input.config.submission.deploymentTarget}`] }
+        : { passed: true };
+    }
+  },
+  {
+    id: "COMPLETE_007",
+    guideline: "Upcoming Upload Requirements",
+    category: "app-completeness",
+    severity: "low",
+    lastVerified: LAST_VERIFIED,
+    titleKey: "issue.COMPLETE_007.title",
+    messageKey: "issue.COMPLETE_007.message",
+    fixKey: "issue.COMPLETE_007.fix",
+    evaluate(input) {
+      const target = getDeploymentTarget(input);
+
+      return target !== undefined &&
+        target >= MINIMUM_IOS_TARGET &&
+        target < UPCOMING_MINIMUM_IOS_TARGET
+        ? { passed: false, details: [`iOS ${input.config.submission.deploymentTarget}`] }
         : { passed: true };
     }
   }

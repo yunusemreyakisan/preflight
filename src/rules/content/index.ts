@@ -1,12 +1,15 @@
 import type { RuleDefinition } from "../../types";
 import type { ScanInput } from "../../scanner/build-scan-input";
 
-const LAST_VERIFIED = "2026-03-23";
+const LAST_VERIFIED = "2027-01-01";
+
+// Replaced by 13+, 16+ and 18+ in the age rating system introduced with iOS 26.
+const RETIRED_AGE_RATINGS = [12, 17];
 
 export const contentRules: RuleDefinition<ScanInput>[] = [
   {
     id: "CONTENT_001",
-    guideline: "1.1 Safety",
+    guideline: "2.3.6 Age Rating",
     category: "content",
     severity: "medium",
     lastVerified: LAST_VERIFIED,
@@ -34,7 +37,7 @@ export const contentRules: RuleDefinition<ScanInput>[] = [
   },
   {
     id: "CONTENT_002",
-    guideline: "1.2 User Generated Content",
+    guideline: "1.2 User-Generated Content",
     category: "content",
     severity: "medium",
     lastVerified: LAST_VERIFIED,
@@ -46,6 +49,24 @@ export const contentRules: RuleDefinition<ScanInput>[] = [
         input.isFieldKnown("content.ugcModerationDeclared") &&
         !input.config.content.ugcModerationDeclared
         ? { passed: false }
+        : { passed: true };
+    }
+  },
+  {
+    id: "CONTENT_003",
+    guideline: "2.3.6 Age Rating",
+    category: "content",
+    severity: "medium",
+    lastVerified: LAST_VERIFIED,
+    titleKey: "issue.CONTENT_003.title",
+    messageKey: "issue.CONTENT_003.message",
+    fixKey: "issue.CONTENT_003.fix",
+    evaluate(input) {
+      const declared = input.config.content.ageRatingDeclared;
+
+      return input.isFieldKnown("content.ageRatingDeclared") &&
+        RETIRED_AGE_RATINGS.includes(declared)
+        ? { passed: false, details: [`${declared}+`] }
         : { passed: true };
     }
   }

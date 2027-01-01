@@ -1,5 +1,5 @@
-import Table from "cli-table3";
-import chalk from "chalk";
+import fs from "node:fs";
+import path from "node:path";
 
 import { RULESET_METADATA } from "../rules/registry";
 import type { CliUpdateInfo } from "../updates/check-for-cli-update";
@@ -8,10 +8,6 @@ import type {
   AppStoreConnectReport,
   BaselineComparison,
   HumanOutputMode,
-  Issue,
-  MissingInput,
-  NextStep,
-  NextStepPriority,
   ReviewReadinessReport,
   RiskLevel,
   RuleCategory,
@@ -19,15 +15,22 @@ import type {
   ScanResult,
   Translator
 } from "../types";
+import { PREFLIGHT_VERSION } from "../version";
+import {
+  collectFindings,
+  countCategoryChecks,
+  getCategoryTone,
+  type Finding
+} from "./findings";
+import { createTheme, wrapText, type Theme, type Tone } from "./theme";
 
-type StatusTone = "ok" | "warn" | "fail";
+interface HumanOutputOptions {
+  plain?: boolean;
+  outputMode?: HumanOutputMode;
+  columns?: number;
+}
 
-type SurfaceRow = {
-  label: string;
-  status: StatusTone;
-};
-
-const SURFACE_CATEGORY_ORDER: RuleCategory[] = [
+const CATEGORY_ORDER: RuleCategory[] = [
   "reviewer-access",
   "app-completeness",
   "metadata",
@@ -36,899 +39,486 @@ const SURFACE_CATEGORY_ORDER: RuleCategory[] = [
   "content"
 ];
 
-function resolveHumanOutputMode(options: {
-  plain?: boolean;
-  outputMode?: HumanOutputMode;
-  stdoutIsTTY?: boolean;
-  noColor?: boolean;
-} = {}): HumanOutputMode {
-  if (options.outputMode) {
-    return options.outputMode;
-  }
+const VERDICTS: Record<RiskLevel, { key: string; tone: Tone }> = {
+  LOW: { key: "output.verdict.ready", tone: "ok" },
+  MEDIUM: { key: "output.verdict.review", tone: "warn" },
+  HIGH: { key: "output.verdict.block", tone: "fail" }
+};
 
-  const stdoutIsTTY = options.stdoutIsTTY ?? Boolean(process.stdout.isTTY);
-  const noColor = options.noColor ?? Boolean(process.env.NO_COLOR);
+const COMPARISON_KEYS: Record<AppStoreConnectComparisonStatus, string> = {
+  match: "output.appStoreConnect.status.match",
+  mismatch: "output.appStoreConnect.status.mismatch",
+  "remote-only": "output.appStoreConnect.status.remoteOnly",
+  "local-only": "output.appStoreConnect.status.localOnly"
+};
 
-  if (options.plain || noColor || !stdoutIsTTY) {
-    return "plain";
-  }
+function renderHeader(theme: Theme, details: Array<string | undefined>): string {
+  const suffix = details.filter(Boolean).join(" · ");
 
-  return "branded";
+  return `  ${theme.style("brand", "preflight")} ${theme.style(
+    "muted",
+    PREFLIGHT_VERSION
+  )}${suffix ? `   ${suffix}` : ""}`;
 }
 
-function colorize(
-  mode: HumanOutputMode,
-  variant: "brand" | "muted" | "strong" | "ok" | "warn" | "fail",
-  value: string
-): string {
-  if (mode === "plain") {
-    return value;
-  }
-
-  if (variant === "brand") {
-    return chalk.hex("#4FD1FF").bold(value);
-  }
-
-  if (variant === "muted") {
-    return chalk.hex("#7C93B0")(value);
-  }
-
-  if (variant === "strong") {
-    return chalk.white.bold(value);
-  }
-
-  if (variant === "ok") {
-    return chalk.hex("#3FE0A7").bold(value);
-  }
-
-  if (variant === "warn") {
-    return chalk.hex("#F6C356").bold(value);
-  }
-
-  return chalk.hex("#FF7A7A").bold(value);
+function renderSection(title: string, body: string[], theme: Theme): string[] {
+  return body.length > 0 ? ["", `  ${theme.style("strong", title)}`, ...body] : [];
 }
 
-function formatStatusLabel(mode: HumanOutputMode, tone: StatusTone): string {
-  const label =
-    mode === "plain"
-      ? tone === "ok"
-        ? "OK"
-        : tone === "warn"
-          ? "WARN"
-          : "FAIL"
-      : tone === "ok"
-        ? "✅ OK"
-        : tone === "warn"
-          ? "⚠️ WARN"
-          : "🛑 FAIL";
-
-  if (tone === "ok") {
-    return colorize(mode, "ok", label);
-  }
-
-  if (tone === "warn") {
-    return colorize(mode, "warn", label);
-  }
-
-  return colorize(mode, "fail", label);
-}
-
-function colorizeRisk(
-  mode: HumanOutputMode,
-  level: ScanResult["risk_level"]
-): string {
-  const label =
-    mode === "plain"
-      ? level
-      : level === "HIGH"
-        ? `🔴 ${level}`
-        : level === "MEDIUM"
-          ? `🟠 ${level}`
-          : `🟢 ${level}`;
-
-  if (level === "HIGH") {
-    return colorize(mode, "fail", label);
-  }
-
-  if (level === "MEDIUM") {
-    return colorize(mode, "warn", label);
-  }
-
-  return colorize(mode, "ok", label);
-}
-
-function getVerdictKey(level: RiskLevel): string {
-  if (level === "HIGH") {
-    return "output.verdict.block";
-  }
-
-  if (level === "MEDIUM") {
-    return "output.verdict.review";
-  }
-
-  return "output.verdict.ready";
-}
-
-function createDivider(mode: HumanOutputMode): string {
-  const divider = "─".repeat(64);
-  return mode === "plain" ? divider : colorize(mode, "muted", divider);
-}
-
-function padLine(value: string, width = 62): string {
-  if (value.length >= width) {
-    return value.slice(0, width);
-  }
-
-  return `${value}${" ".repeat(width - value.length)}`;
-}
-
-function createPanel(
-  title: string,
-  subtitle: string,
-  mode: HumanOutputMode
+function renderFields(
+  rows: Array<[label: string, value: string | undefined]>,
+  theme: Theme
 ): string[] {
-  const top = `┌${"─".repeat(64)}┐`;
-  const bottom = `└${"─".repeat(64)}┘`;
-  const titleLine = `│ ${padLine(title)} │`;
-  const subtitleLine = `│ ${padLine(subtitle)} │`;
+  const visible = rows.filter((row): row is [string, string] => Boolean(row[1]));
+  const width = Math.max(0, ...visible.map(([label]) => label.length));
 
-  return [
-    colorize(mode, "muted", top),
-    colorize(mode, "brand", titleLine),
-    colorize(mode, "muted", subtitleLine),
-    colorize(mode, "muted", bottom)
-  ];
+  return visible.map(
+    ([label, value]) => `  ${theme.style("muted", label.padEnd(width))}  ${value}`
+  );
 }
 
-function renderLabelValue(
-  label: string,
-  value: string,
-  mode: HumanOutputMode
+function renderBullets(items: string[], theme: Theme): string[] {
+  return items.flatMap((item) => {
+    const [first, ...rest] = wrapText(item, 4, theme);
+    return [`  ${theme.style("muted", "-")} ${first.trimStart()}`, ...rest];
+  });
+}
+
+function displayPath(target: string, root: string): string {
+  const relative = path.relative(root, target);
+  return relative && !relative.startsWith("..") && !path.isAbsolute(relative)
+    ? relative
+    : target;
+}
+
+function getVerdict(result: ScanResult): { key: string; tone: Tone } {
+  // "Ready" would overstate a scan that could not check everything.
+  return result.risk_level === "LOW" && result.unverified_checks.length > 0
+    ? { key: "output.verdict.noIssues", tone: "ok" }
+    : VERDICTS[result.risk_level];
+}
+
+function summarizeChecks(
+  result: ScanResult,
+  findings: Finding[],
+  translator: Translator
 ): string {
-  return `  ${colorize(mode, "muted", label.padEnd(16))} ${value}`;
-}
-
-function renderStatusRow(
-  label: string,
-  tone: StatusTone,
-  mode: HumanOutputMode
-): string {
-  const fill = ".".repeat(Math.max(2, 46 - label.length));
-  return `  ${label} ${colorize(mode, "muted", fill)} ${formatStatusLabel(mode, tone)}`;
-}
-
-function renderSectionTitle(
-  label: string,
-  mode: HumanOutputMode,
-  icon?: string
-): string {
-  if (mode === "plain" || !icon) {
-    return `  ${colorize(mode, "strong", label)}`;
-  }
-
-  return `  ${colorize(mode, "brand", icon)} ${colorize(mode, "strong", label)}`;
-}
-
-function renderToneLine(
-  text: string,
-  tone: StatusTone,
-  mode: HumanOutputMode,
-  icon?: string
-): string {
-  if (mode === "plain" || !icon) {
-    return `  ${colorize(mode, tone, text)}`;
-  }
-
-  return `  ${colorize(mode, tone, icon)} ${colorize(mode, tone, text)}`;
-}
-
-function renderVerdictLine(
-  level: RiskLevel,
-  translator: Translator,
-  mode: HumanOutputMode
-): string {
-  const text = translator.t(getVerdictKey(level));
-  const tone: StatusTone =
-    level === "LOW" ? "ok" : level === "MEDIUM" ? "warn" : "fail";
-  const icon = level === "LOW" ? "🚀" : level === "MEDIUM" ? "👀" : "🛑";
-  return renderToneLine(text, tone, mode, icon);
-}
-
-function getNextStepPriorityTone(priority: NextStepPriority): StatusTone {
-  if (priority === "now") {
-    return "fail";
-  }
-
-  if (priority === "soon") {
-    return "warn";
-  }
-
-  return "ok";
-}
-
-function formatNextStepPriorityLabel(
-  priority: NextStepPriority,
-  translator: Translator,
-  mode: HumanOutputMode
-): string {
-  const label = translator.t(`output.nextSteps.priority.${priority}`);
-
-  if (mode === "plain") {
-    return label;
-  }
-
-  if (priority === "now") {
-    return colorize(mode, "fail", `🔥 ${label}`);
-  }
-
-  if (priority === "soon") {
-    return colorize(mode, "warn", `⏭️ ${label}`);
-  }
-
-  return colorize(mode, "ok", `💡 ${label}`);
-}
-
-function formatNextStepBlock(
-  step: NextStep,
-  translator: Translator,
-  mode: HumanOutputMode
-): string[] {
-  const lines = [
-    `  ${formatNextStepPriorityLabel(step.priority, translator, mode)} ${colorize(
-      mode,
-      "strong",
-      step.title
-    )}`,
-    `    ${colorize(mode, getNextStepPriorityTone(step.priority), step.detail)}`
+  const unverified = result.unverified_checks.length;
+  const parts = [
+    result.passed_checks.length === 0
+      ? translator.t("output.report.notRun")
+      : translator.t("output.report.passedCount", {
+          count: result.passed_checks.length - unverified
+        })
   ];
 
-  if (step.related_issue_ids && step.related_issue_ids.length > 0) {
-    lines.push(
-      `    ${colorize(mode, "muted", translator.t("output.nextSteps.relatedIssues"))} ${step.related_issue_ids.join(", ")}`
-    );
+  if (unverified > 0) {
+    parts.push(translator.t("output.report.unverifiedCount", { count: unverified }));
   }
 
-  if (step.config_paths && step.config_paths.length > 0) {
-    lines.push(
-      `    ${colorize(mode, "muted", translator.t("output.nextSteps.paths"))} ${step.config_paths.join(", ")}`
-    );
+  if (findings.length > 0) {
+    parts.push(translator.t("output.report.toFixCount", { count: findings.length }));
   }
 
-  if (step.suggested_value) {
-    lines.push(
-      `    ${colorize(mode, "muted", translator.t("output.nextSteps.suggestedValue"))}`
-    );
-    step.suggested_value
-      .split("\n")
-      .forEach((line) => lines.push(`      ${line}`));
-  }
-
-  return lines;
+  return parts.join(" · ");
 }
 
-function formatNextStepsSection(
+function collectFollowUps(result: ScanResult): string[] {
+  const steps = result.next_steps
+    .filter(
+      (step) =>
+        step.kind === "app-store-connect-followup" ||
+        step.kind === "config-followup" ||
+        step.kind === "verification-followup"
+    )
+    .map((step) => `${step.title}: ${step.detail}`);
+
+  return [...steps, ...result.discovery.warnings];
+}
+
+function countDrift(report: AppStoreConnectReport): {
+  values: number;
+  screenshots: number;
+  iaps: number;
+} {
+  const { summary } = report;
+
+  return {
+    values:
+      summary.value_mismatches + summary.value_remote_only + summary.value_local_only,
+    screenshots:
+      summary.screenshot_mismatches +
+      summary.screenshot_remote_only +
+      summary.screenshot_local_only,
+    iaps: summary.iap_mismatches + summary.iap_remote_only + summary.iap_local_only
+  };
+}
+
+function getAppStoreConnectTone(report: AppStoreConnectReport): Tone {
+  if (report.status === "skipped") {
+    return "skip";
+  }
+
+  const drift = countDrift(report);
+  const hasDrift = drift.values + drift.screenshots + drift.iaps > 0;
+
+  return report.status === "connected" && !hasDrift && report.warnings.length === 0
+    ? "ok"
+    : "warn";
+}
+
+function renderFinding(
+  finding: Finding,
   result: ScanResult,
   translator: Translator,
-  mode: HumanOutputMode
+  theme: Theme,
+  verbose: boolean
 ): string[] {
-  const lines = [renderSectionTitle(translator.t("output.nextSteps"), mode, "🪜")];
+  const lines = [
+    `  ${theme.symbol(finding.tone)} ${finding.title}  ${theme.style("muted", finding.id)}`,
+    ...wrapText(finding.action, 4, theme, "muted")
+  ];
 
-  if (result.next_steps.length === 0) {
-    lines.push(`  ${colorize(mode, "muted", translator.t("output.nextSteps.none"))}`);
+  // Rule details name the exact values at fault, so they are always shown.
+  finding.issue?.details?.forEach((detail) =>
+    lines.push(...wrapText(`- ${detail}`, 4, theme))
+  );
+
+  if (finding.issue?.guideline_url) {
+    lines.push(`    ${theme.style("muted", finding.issue.guideline_url)}`);
+  }
+
+  if (!verbose) {
     return lines;
   }
 
-  result.next_steps.forEach((step) => {
-    lines.push(...formatNextStepBlock(step, translator, mode), "");
-  });
-
-  if (lines[lines.length - 1] === "") {
-    lines.pop();
-  }
-
-  return lines;
-}
-
-function getCategoryTone(
-  category: RuleCategory,
-  result: Pick<ScanResult, "blocking_issues" | "warnings">
-): StatusTone {
-  if (result.blocking_issues.some((issue) => issue.category === category)) {
-    return "fail";
-  }
-
-  if (result.warnings.some((issue) => issue.category === category)) {
-    return "warn";
-  }
-
-  return "ok";
-}
-
-function buildSurfaceRows(
-  result: ScanResult,
-  translator: Translator
-): SurfaceRow[] {
-  const hasDiscoveryBlocker = result.blocking_issues.some(
-    (issue) => issue.id === "DISCOVERY_001"
-  );
-  const rows = SURFACE_CATEGORY_ORDER.map((category) => ({
-    label: translator.t(`category.${category}`),
-    status: getCategoryTone(category, result)
-  }));
-
-  rows.push({
-    label: translator.t("output.surface.reviewerPack"),
-    status: result.review_readiness.status === "complete" ? "ok" : "fail"
-  });
-
-  rows.push({
-    label: translator.t("output.surface.appStoreConnect"),
-    status:
-      result.app_store_connect.status !== "connected"
-        ? "warn"
-        : result.app_store_connect.summary.value_mismatches > 0 ||
-            result.app_store_connect.summary.value_remote_only > 0 ||
-            result.app_store_connect.summary.value_local_only > 0 ||
-            result.app_store_connect.summary.screenshot_mismatches > 0 ||
-            result.app_store_connect.summary.screenshot_remote_only > 0 ||
-            result.app_store_connect.summary.screenshot_local_only > 0 ||
-            result.app_store_connect.summary.iap_mismatches > 0 ||
-            result.app_store_connect.summary.iap_remote_only > 0 ||
-            result.app_store_connect.summary.iap_local_only > 0
-          ? "warn"
-          : "ok"
-  });
-
-  rows.push({
-    label: translator.t("output.surface.discovery"),
-    status:
-      result.discovery.project_type === "unknown" && hasDiscoveryBlocker
-        ? "fail"
-        : result.discovery.project_type === "unknown" || result.discovery.warnings.length > 0
-          ? "warn"
-          : "ok"
-  });
-
-  rows.push({
-    label: translator.t("output.surface.missingInputs"),
-    status: result.missing_inputs.length > 0 ? "warn" : "ok"
-  });
-
-  const hasConfigBlocker = result.blocking_issues.some(
-    (issue) => issue.category === "configuration"
-  );
-
-  rows.push({
-    label: translator.t("output.surface.config"),
-    status: hasConfigBlocker ? "fail" : result.config_warnings.length > 0 ? "warn" : "ok"
-  });
-
-  return rows;
-}
-
-function formatSourceLabel(
-  source:
-    | "config"
-    | "discovered"
-    | "app-store-connect"
-    | "default"
-    | "missing"
-    | undefined,
-  translator: Translator,
-  mode: HumanOutputMode
-): string {
-  if (!source) {
-    return "";
-  }
-
-  return ` ${colorize(mode, "muted", `[${translator.t(`output.source.${source}`)}]`)}`;
-}
-
-function formatIssueBlock(
-  issue: Issue,
-  translator: Translator,
-  mode: HumanOutputMode
-): string[] {
-  const tone: StatusTone = issue.severity === "high" ? "fail" : "warn";
-  const lines = [
-    `  ${formatStatusLabel(mode, tone)} ${colorize(mode, "strong", issue.id)} ${issue.title}`,
-    `    ${colorize(mode, "muted", translator.t("output.issue.guideline").padEnd(10))} ${issue.guideline}`,
-    `    ${colorize(mode, "muted", translator.t("output.issue.fix").padEnd(10))} ${issue.fix}`
-  ];
-
-  if (issue.details && issue.details.length > 0) {
-    lines.push(`    ${colorize(mode, "muted", translator.t("output.issue.details"))}`);
-    issue.details.forEach((detail) => lines.push(`      - ${detail}`));
-  }
-
-  return lines;
-}
-
-function formatDiscoverySection(
-  result: ScanResult,
-  translator: Translator,
-  mode: HumanOutputMode
-): string[] {
-  const lines = [
-    renderSectionTitle(translator.t("output.discovery.title"), mode, "🛰️"),
-    renderLabelValue(
-      translator.t("output.discovery.projectType"),
-      translator.t(`projectType.${result.discovery.project_type}`),
-      mode
-    ),
-    renderLabelValue(
-      translator.t("output.discovery.projectRoot"),
-      result.discovery.project_root,
-      mode
-    )
-  ];
-
-  if (result.discovery.ios_root) {
+  if (finding.issue) {
     lines.push(
-      renderLabelValue(
-        translator.t("output.discovery.iosRoot"),
-        result.discovery.ios_root,
-        mode
-      )
+      ...wrapText(finding.issue.message, 4, theme),
+      `    ${theme.style("muted", translator.t("output.issue.guideline"))} ${finding.issue.guideline}`
     );
   }
 
-  if (result.discovery.sources.length > 0) {
-    lines.push("", `  ${colorize(mode, "strong", translator.t("output.discovery.sources"))}`);
-    result.discovery.sources.forEach((source) => {
-      lines.push(`  - ${source}`);
-    });
-  }
+  const step = result.next_steps.find(
+    (candidate) =>
+      candidate.id === `issue-fix:${finding.id}` ||
+      candidate.id === `missing-input:${finding.id}`
+  );
 
-  if (result.discovery.evidence.length > 0) {
-    lines.push("", `  ${colorize(mode, "strong", translator.t("output.discovery.evidence"))}`);
-    result.discovery.evidence.forEach((entry) => {
-      const value = entry.value ? ` = ${entry.value}` : "";
-      const detail = entry.detail ? ` (${entry.detail})` : "";
-      lines.push(`  - ${entry.key}${value}${formatSourceLabel("discovered", translator, mode)}`);
-      lines.push(`    ${colorize(mode, "muted", entry.source)}${detail}`);
-    });
-  }
-
-  if (result.discovery.warnings.length > 0) {
-    lines.push("", `  ${colorize(mode, "strong", translator.t("output.discovery.warnings"))}`);
-    result.discovery.warnings.forEach((warning) => {
-      lines.push(`  - ${warning}`);
-    });
-  }
-
-  return lines;
-}
-
-function formatMissingInputBlock(
-  input: MissingInput,
-  translator: Translator,
-  mode: HumanOutputMode
-): string[] {
-  return [
-    `  ${formatStatusLabel(mode, "warn")} ${colorize(mode, "strong", input.label)}`,
-    `    ${colorize(mode, "muted", translator.t("output.issue.details"))} ${input.message}`,
-    `    ${colorize(mode, "muted", translator.t("output.rule.column.category"))} ${translator.t(
-      `category.${input.category}`
-    )}`,
-    `    ${colorize(mode, "muted", translator.t("output.rule.column.severity"))} ${translator.t(
-      `severity.${input.severity}`
-    )}`
-  ];
-}
-
-function getComparisonTone(
-  status: AppStoreConnectComparisonStatus
-): StatusTone {
-  return status === "match" ? "ok" : "warn";
-}
-
-function formatComparisonStatus(
-  status: AppStoreConnectComparisonStatus,
-  translator: Translator
-): string {
-  if (status === "match") {
-    return translator.t("output.appStoreConnect.status.match");
-  }
-
-  if (status === "mismatch") {
-    return translator.t("output.appStoreConnect.status.mismatch");
-  }
-
-  if (status === "remote-only") {
-    return translator.t("output.appStoreConnect.status.remoteOnly");
-  }
-
-  return translator.t("output.appStoreConnect.status.localOnly");
-}
-
-function formatReviewReadinessTemplate(
-  reviewReadiness: ReviewReadinessReport,
-  translator: Translator,
-  mode: HumanOutputMode
-): string[] {
-  const lines = buildReviewReadinessRows(reviewReadiness, translator, mode);
-
-  if (reviewReadiness.missing.length > 0) {
-    lines.push("", `  ${colorize(mode, "strong", translator.t("output.reviewerPack.missing"))}`);
-    reviewReadiness.missing.forEach((item) => lines.push(`  - ${item}`));
-  }
-
-  if (reviewReadiness.notes.length > 0) {
-    lines.push("", `  ${colorize(mode, "strong", translator.t("output.reviewerPack.notes"))}`);
-    reviewReadiness.notes.forEach((note) => lines.push(`  - ${note}`));
-  }
-
-  if (reviewReadiness.suggestedReviewNotes) {
+  // The suggested review notes have their own section.
+  if (step?.suggested_value && finding.id !== "review.notes") {
     lines.push(
-      "",
-      `  ${colorize(mode, "strong", translator.t("output.reviewerPack.generatedTemplate"))}`,
-      `  ${createDivider(mode)}`,
-      reviewReadiness.suggestedReviewNotes,
-      `  ${createDivider(mode)}`,
-      `  ${colorize(mode, "muted", translator.t("output.reviewerPack.copyInstruction"))}`
+      `    ${theme.style("muted", translator.t("output.nextSteps.suggestedValue"))}`,
+      ...step.suggested_value.split("\n").map((line) => `      ${line}`)
     );
   }
 
   return lines;
 }
 
-function formatBaselineValueList(
-  values: string[],
-  translator: Translator
-): string {
-  return values.length > 0 ? values.join(", ") : translator.t("output.none");
+function renderStatusStrip(
+  result: ScanResult,
+  findings: Finding[],
+  translator: Translator,
+  theme: Theme
+): string[] {
+  const items: Array<{ tone: Tone; label: string }> = CATEGORY_ORDER.map((category) => {
+    const { verified, total } = countCategoryChecks(category, result);
+    const label = translator.t(`category.${category}`);
+
+    return {
+      tone: getCategoryTone(category, result, findings),
+      label: verified === total ? label : `${label} ${verified}/${total}`
+    };
+  });
+
+  items.push({
+    tone: getAppStoreConnectTone(result.app_store_connect),
+    label: "App Store Connect"
+  });
+
+  const symbolWidth = theme.mode === "plain" ? 4 : 1;
+  const columnWidth = Math.max(...items.map(({ label }) => label.length)) + symbolWidth + 4;
+  const columns = Math.max(1, Math.min(3, Math.floor((theme.width - 2) / columnWidth)));
+  const lines: string[] = [];
+
+  for (let index = 0; index < items.length; index += columns) {
+    const cells = items.slice(index, index + columns).map(({ tone, label }) => {
+      const symbol = theme.symbol(tone);
+      const padding = theme.mode === "plain" ? " ".repeat(symbolWidth - symbol.length) : "";
+      const text = tone === "skip" ? theme.style("muted", label) : label;
+      return `${symbol}${padding} ${text}${" ".repeat(
+        Math.max(0, columnWidth - symbolWidth - 1 - label.length)
+      )}`;
+    });
+    lines.push(`  ${cells.join("")}`.trimEnd());
+  }
+
+  return lines;
 }
 
-function formatBaselineSection(
+function renderUnverified(
+  result: ScanResult,
+  translator: Translator,
+  theme: Theme
+): string[] {
+  const rows = CATEGORY_ORDER.flatMap((category) => {
+    const fields = new Set(
+      result.unverified_checks
+        .filter((check) => check.category === category)
+        .flatMap((check) => check.missing_fields)
+    );
+
+    return fields.size > 0
+      ? [
+          `  ${theme.style("muted", translator.t(`category.${category}`))}`,
+          ...[...fields].map((field) => `    ${field}`)
+        ]
+      : [];
+  });
+
+  return renderSection(translator.t("output.report.unverified"), rows, theme);
+}
+
+function getBaselineRows(
+  baseline: BaselineComparison,
+  translator: Translator
+): Array<[label: string, value: string]> {
+  const rows: Array<[key: string, values: string[]]> = [
+    ["blockingIssuesNew", baseline.blocking_issues.new_ids],
+    ["blockingIssuesResolved", baseline.blocking_issues.resolved_ids],
+    ["warningsNew", baseline.warnings.new_ids],
+    ["warningsResolved", baseline.warnings.resolved_ids],
+    ["missingInputsNew", baseline.missing_inputs.new_keys],
+    ["missingInputsResolved", baseline.missing_inputs.resolved_keys]
+  ];
+
+  return rows
+    .filter(([, values]) => values.length > 0)
+    .map(([key, values]) => [translator.t(`output.baseline.${key}`), values.join(", ")]);
+}
+
+function renderBaseline(
   baseline: BaselineComparison,
   translator: Translator,
-  mode: HumanOutputMode
+  theme: Theme,
+  verbose: boolean
 ): string[] {
-  const lines = [
-    renderSectionTitle(translator.t("output.baseline.title"), mode, "📈"),
-    renderLabelValue(
-      translator.t("output.baseline.comparedAgainst"),
-      baseline.path,
-      mode
-    ),
-    renderLabelValue(
-      translator.t("output.baseline.new"),
-      String(baseline.summary.new_items),
-      mode
-    ),
-    renderLabelValue(
-      translator.t("output.baseline.resolved"),
-      String(baseline.summary.resolved_items),
-      mode
-    )
-  ];
+  const title = `${translator.t("output.baseline.title")}  ${translator.t(
+    "output.baseline.summaryLine",
+    {
+      newCount: baseline.summary.new_items,
+      resolvedCount: baseline.summary.resolved_items
+    }
+  )}`;
+  const rows = getBaselineRows(baseline, translator);
 
-  if (baseline.baseline_scanned_at) {
-    lines.splice(
-      2,
-      0,
-      renderLabelValue(
-        translator.t("output.baseline.scannedAt"),
-        baseline.baseline_scanned_at,
-        mode
-      )
-    );
+  if (verbose) {
+    rows.push([translator.t("output.baseline.comparedAgainst"), baseline.path]);
+
+    if (baseline.baseline_scanned_at) {
+      rows.push([translator.t("output.baseline.scannedAt"), baseline.baseline_scanned_at]);
+    }
   }
 
-  if (!baseline.has_changes) {
-    lines.push(`  ${colorize(mode, "muted", translator.t("output.baseline.noChanges"))}`);
-    return lines;
-  }
-
-  const diffRows: Array<[label: string, values: string[]]> = [
-    [
-      translator.t("output.baseline.blockingIssuesNew"),
-      baseline.blocking_issues.new_ids
-    ],
-    [
-      translator.t("output.baseline.blockingIssuesResolved"),
-      baseline.blocking_issues.resolved_ids
-    ],
-    [
-      translator.t("output.baseline.warningsNew"),
-      baseline.warnings.new_ids
-    ],
-    [
-      translator.t("output.baseline.warningsResolved"),
-      baseline.warnings.resolved_ids
-    ],
-    [
-      translator.t("output.baseline.missingInputsNew"),
-      baseline.missing_inputs.new_keys
-    ],
-    [
-      translator.t("output.baseline.missingInputsResolved"),
-      baseline.missing_inputs.resolved_keys
-    ]
-  ];
-
-  diffRows
-    .filter(([, values]) => values.length > 0)
-    .forEach(([label, values]) => {
-      lines.push(
-        renderLabelValue(label, formatBaselineValueList(values, translator), mode)
-      );
-    });
-
-  return lines;
+  return ["", `  ${theme.style("strong", title)}`, ...renderFields(rows, theme)];
 }
 
-function buildReviewReadinessRows(
-  reviewReadiness: ReviewReadinessReport,
+function renderReadinessItems(
+  report: ReviewReadinessReport,
   translator: Translator,
-  mode: HumanOutputMode
+  theme: Theme
 ): string[] {
-  const lines = [
-    renderStatusRow(
-      translator.t("output.reviewerPack.status"),
-      reviewReadiness.status === "complete" ? "ok" : "fail",
-      mode
-    )
-  ];
-
-  reviewReadiness.items.forEach((item) => {
-    const sourceLabel = formatSourceLabel(item.source, translator, mode);
-
-    lines.push(
-      renderStatusRow(
-        item.value ? `${item.label}${sourceLabel}: ${item.value}` : `${item.label}${sourceLabel}`,
-        item.status === "pass" ? "ok" : "fail",
-        mode
-      )
-    );
+  return report.items.map((item) => {
+    const source = item.source
+      ? `  ${theme.style("muted", translator.t(`output.source.${item.source}`))}`
+      : "";
+    const value = item.value ? `: ${item.value}` : "";
+    return `  ${theme.symbol(item.status === "pass" ? "ok" : "fail")} ${item.label}${value}${source}`;
   });
-
-  return lines;
 }
 
-function formatAppStoreConnectSection(
+function renderSuggestedNotes(
+  report: ReviewReadinessReport,
+  translator: Translator,
+  theme: Theme
+): string[] {
+  if (!report.suggestedReviewNotes) {
+    return [];
+  }
+
+  return renderSection(
+    translator.t("output.reviewerPack.generatedTemplate"),
+    [
+      ...wrapText(translator.t("output.reviewerPack.copyInstruction"), 2, theme, "muted"),
+      "",
+      // Unindented so the block can be copied as is.
+      report.suggestedReviewNotes
+    ],
+    theme
+  );
+}
+
+function renderDiscovery(
+  result: ScanResult,
+  translator: Translator,
+  theme: Theme
+): string[] {
+  const { discovery } = result;
+  const relative = (target: string) => displayPath(target, discovery.project_root);
+
+  return [
+    ...renderSection(
+      translator.t("output.discovery.title"),
+      renderFields(
+        [
+          [translator.t("output.discovery.projectRoot"), discovery.project_root],
+          [
+            translator.t("output.discovery.iosRoot"),
+            discovery.ios_root ? relative(discovery.ios_root) : undefined
+          ],
+          [
+            translator.t("output.configPath"),
+            fs.existsSync(result.config_path) ? relative(result.config_path) : undefined
+          ],
+          [translator.t("output.scannedAt"), result.scanned_at]
+        ],
+        theme
+      ),
+      theme
+    ),
+    ...renderSection(
+      translator.t("output.discovery.sources"),
+      renderBullets(discovery.sources.map(relative), theme),
+      theme
+    ),
+    ...renderSection(
+      translator.t("output.discovery.evidence"),
+      discovery.evidence.flatMap((entry) => [
+        `  ${entry.key}${entry.value ? ` = ${entry.value}` : ""}`,
+        `    ${theme.style(
+          "muted",
+          `${relative(entry.source)}${entry.detail ? ` (${entry.detail})` : ""}`
+        )}`
+      ]),
+      theme
+    )
+  ];
+}
+
+function renderAppStoreConnect(
   report: AppStoreConnectReport,
   translator: Translator,
-  mode: HumanOutputMode
+  theme: Theme
 ): string[] {
-  const lines = [
-    renderStatusRow(
-      translator.t("output.appStoreConnect.statusLabel"),
-      report.status === "connected" ? "ok" : "warn",
-      mode
+  const t = (key: string) => translator.t(`output.appStoreConnect.${key}`);
+  const yesNo = (value: boolean | undefined) =>
+    value === undefined ? undefined : translator.t(value ? "output.yes" : "output.no");
+  const comparisonTone = (status: AppStoreConnectComparisonStatus): Tone =>
+    status === "match" ? "ok" : "warn";
+  const drift = countDrift(report);
+  const version = [
+    report.version_string,
+    report.version_state ? `[${report.version_state}]` : undefined,
+    report.version_source ? t(`versionSource.${report.version_source}`) : undefined
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  const overview = [
+    ...renderFields(
+      [
+        [t("connection"), t(`connection.${report.status}`)],
+        [t("bundleId"), report.bundle_id],
+        [t("appId"), report.app_id],
+        [t("version"), version],
+        [t("territories"), report.available_territories.join(", ")],
+        [t("appPriceSchedule"), yesNo(report.has_app_price_schedule)],
+        [
+          t("reviewAttachments"),
+          report.review_attachment_count === undefined
+            ? undefined
+            : String(report.review_attachment_count)
+        ],
+        [
+          t("summary"),
+          report.status === "connected"
+            ? [
+                `${drift.values} ${t("summary.values")}`,
+                `${drift.screenshots} ${t("summary.screenshots")}`,
+                `${drift.iaps} ${t("summary.iaps")}`
+              ].join(" · ")
+            : undefined
+        ],
+        [t("missingEnv"), report.missing_env.join(", ")]
+      ],
+      theme
     ),
-    renderLabelValue(
-      translator.t("output.appStoreConnect.connection"),
-      translator.t(`output.appStoreConnect.connection.${report.status}`),
-      mode
-    )
+    ...renderBullets([...report.warnings, ...report.notes], theme)
   ];
 
-  if (report.bundle_id) {
-    lines.push(
-      renderLabelValue(
-        translator.t("output.appStoreConnect.bundleId"),
-        report.bundle_id,
-        mode
-      )
-    );
-  }
+  const values = report.value_checks.flatMap((check) => [
+    `  ${theme.symbol(comparisonTone(check.status))} ${check.label}: ${translator.t(COMPARISON_KEYS[check.status])}`,
+    ...(check.local_value
+      ? wrapText(`local   ${check.local_value}`, 4, theme, "muted")
+      : []),
+    ...(check.remote_value
+      ? wrapText(`remote  ${check.remote_value}`, 4, theme, "muted")
+      : [])
+  ]);
 
-  if (report.app_id) {
-    lines.push(
-      renderLabelValue(translator.t("output.appStoreConnect.appId"), report.app_id, mode)
-    );
-  }
-
-  if (report.version_string || report.version_state) {
-    const details = [
-      report.version_string,
-      report.version_state ? `[${report.version_state}]` : undefined,
-      report.version_source
-        ? translator.t(`output.appStoreConnect.versionSource.${report.version_source}`)
-        : undefined
-    ]
-      .filter(Boolean)
-      .join(" ");
-
-    lines.push(
-      renderLabelValue(translator.t("output.appStoreConnect.version"), details, mode)
-    );
-  }
-
-  if (report.available_territories.length > 0) {
-    lines.push(
-      renderLabelValue(
-        translator.t("output.appStoreConnect.territories"),
-        report.available_territories.join(", "),
-        mode
-      )
-    );
-  }
-
-  if (report.has_app_price_schedule !== undefined) {
-    lines.push(
-      renderLabelValue(
-        translator.t("output.appStoreConnect.appPriceSchedule"),
-        report.has_app_price_schedule
-          ? translator.t("output.yes")
-          : translator.t("output.no"),
-        mode
-      )
-    );
-  }
-
-  if (report.review_attachment_count !== undefined) {
-    lines.push(
-      renderLabelValue(
-        translator.t("output.appStoreConnect.reviewAttachments"),
-        String(report.review_attachment_count),
-        mode
-      )
-    );
-  }
-
-  lines.push(
-    renderLabelValue(
-      translator.t("output.appStoreConnect.summary"),
-      [
-        `${report.summary.value_mismatches + report.summary.value_remote_only + report.summary.value_local_only} ${translator.t("output.appStoreConnect.summary.values")}`,
-        `${report.summary.screenshot_mismatches + report.summary.screenshot_remote_only + report.summary.screenshot_local_only} ${translator.t("output.appStoreConnect.summary.screenshots")}`,
-        `${report.summary.iap_mismatches + report.summary.iap_remote_only + report.summary.iap_local_only} ${translator.t("output.appStoreConnect.summary.iaps")}`
-      ].join(" / "),
-      mode
-    )
+  const screenshots = report.screenshot_checks.map(
+    (check) =>
+      `  ${theme.symbol(comparisonTone(check.status))} ${check.locale} / ${check.device_type}: ${check.local_count} local, ${check.remote_count} remote`
   );
 
-  if (report.value_checks.length > 0) {
-    lines.push("", `  ${colorize(mode, "strong", translator.t("output.appStoreConnect.valueChecks"))}`);
-    report.value_checks.forEach((check) => {
+  const iaps = report.iap_checks.flatMap((check) => {
+    const state = check.remote_state ? ` [${check.remote_state}]` : "";
+    const lines = [
+      `  ${theme.symbol(comparisonTone(check.status))} ${check.product_id}: ${translator.t(COMPARISON_KEYS[check.status])}`
+    ];
+
+    if (check.local_display_name || check.remote_display_name || check.remote_state) {
       lines.push(
-        `  ${formatStatusLabel(mode, getComparisonTone(check.status))} ${check.label}: ${formatComparisonStatus(check.status, translator)}`
+        ...wrapText(
+          [
+            `local   ${check.local_display_name ?? "-"}`,
+            `remote  ${check.remote_display_name ?? "-"}${state}`,
+            `${t("priceSchedule")}: ${yesNo(check.has_price_schedule) ?? "-"}`
+          ].join("\n"),
+          4,
+          theme,
+          "muted"
+        )
       );
+    }
 
-      if (check.local_value) {
-        lines.push(`    ${colorize(mode, "muted", "local")} ${check.local_value}`);
-      }
+    return lines;
+  });
 
-      if (check.remote_value) {
-        lines.push(`    ${colorize(mode, "muted", "remote")} ${check.remote_value}`);
-      }
-    });
-  }
-
-  if (report.screenshot_checks.length > 0) {
-    lines.push("", `  ${colorize(mode, "strong", translator.t("output.appStoreConnect.screenshotChecks"))}`);
-    report.screenshot_checks.forEach((check) => {
-      lines.push(
-        `  ${formatStatusLabel(mode, getComparisonTone(check.status))} ${check.locale} / ${check.device_type}: ${check.local_count} local vs ${check.remote_count} remote`
-      );
-    });
-  }
-
-  if (report.iap_checks.length > 0) {
-    lines.push("", `  ${colorize(mode, "strong", translator.t("output.appStoreConnect.iapChecks"))}`);
-    report.iap_checks.forEach((check) => {
-      const schedule = check.has_price_schedule
-        ? translator.t("output.yes")
-        : check.has_price_schedule === false
-          ? translator.t("output.no")
-          : "-";
-
-      lines.push(
-        `  ${formatStatusLabel(mode, getComparisonTone(check.status))} ${check.product_id}: ${formatComparisonStatus(check.status, translator)}`
-      );
-
-      if (check.local_display_name || check.remote_display_name || check.remote_state) {
-        lines.push(
-          `    ${colorize(mode, "muted", "local")} ${check.local_display_name ?? "-"}`
-        );
-        lines.push(
-          `    ${colorize(mode, "muted", "remote")} ${check.remote_display_name ?? "-"} ${check.remote_state ? `[${check.remote_state}]` : ""}`.trim()
-        );
-        lines.push(
-          `    ${colorize(mode, "muted", translator.t("output.appStoreConnect.priceSchedule"))} ${schedule}`
-        );
-      }
-    });
-  }
-
-  if (report.warnings.length > 0) {
-    lines.push("", `  ${colorize(mode, "strong", translator.t("output.appStoreConnect.warnings"))}`);
-    report.warnings.forEach((warning) => lines.push(`  - ${warning}`));
-  }
-
-  if (report.notes.length > 0) {
-    lines.push("", `  ${colorize(mode, "strong", translator.t("output.appStoreConnect.notes"))}`);
-    report.notes.forEach((note) => lines.push(`  - ${note}`));
-  }
-
-  if (report.missing_env.length > 0) {
-    lines.push(
-      "",
-      renderLabelValue(
-        translator.t("output.appStoreConnect.missingEnv"),
-        report.missing_env.join(", "),
-        mode
-      )
-    );
-  }
-
-  return lines;
+  return [
+    ...renderSection("App Store Connect", overview, theme),
+    ...renderSection(t("valueChecks"), values, theme),
+    ...renderSection(t("screenshotChecks"), screenshots, theme),
+    ...renderSection(t("iapChecks"), iaps, theme)
+  ];
 }
 
-function formatCiScanReport(
-  result: ScanResult,
-  translator: Translator
-): string {
+function formatCiScanReport(result: ScanResult, translator: Translator): string {
+  const theme = createTheme({ outputMode: "plain" });
+  const findings = collectFindings(result, translator);
   const lines = [
-    `${result.risk_level} (${result.risk_score}/100)${
-      result.likely_rejection ? " - likely rejection" : ""
-    }`,
-    `${translator.t("output.configPath")}: ${result.config_path}`
-  ];
-
-  if (result.primary_reason) {
-    lines.push(`${translator.t("output.primaryReason")}: ${result.primary_reason}`);
-  }
-
-  if (result.blocking_issues.length > 0) {
-    lines.push(`${translator.t("output.blockingIssues")}:`);
-    result.blocking_issues.forEach((issue) =>
-      lines.push(`- [${issue.id}] ${issue.title}: ${issue.fix}`)
-    );
-  }
-
-  if (result.warnings.length > 0) {
-    lines.push(`${translator.t("output.warnings")}:`);
-    result.warnings.forEach((issue) =>
-      lines.push(`- [${issue.id}] ${issue.title}: ${issue.fix}`)
-    );
-  }
-
-  lines.push(
-    `${translator.t("output.discovery.projectType")}: ${translator.t(
-      `projectType.${result.discovery.project_type}`
-    )}`
-  );
-
-  if (result.missing_inputs.length > 0) {
-    lines.push(`${translator.t("output.missingInputs.title")}:`);
-    result.missing_inputs.forEach((input) =>
-      lines.push(`- [${translator.t(`severity.${input.severity}`)}] ${input.label}: ${input.message}`)
-    );
-  }
-
-  lines.push(
-    `${translator.t("output.reviewerPack.status")}: ${
-      result.review_readiness.status === "complete"
-        ? translator.t("output.complete")
-        : translator.t("output.incomplete")
-    }`
-  );
-
-  lines.push(
-    `${translator.t("output.appStoreConnect.statusLabel")}: ${translator.t(
+    `${result.risk_level} (${result.risk_score}/100) ${translator.t(getVerdict(result).key)}`,
+    summarizeChecks(result, findings, translator),
+    ...findings.flatMap((finding) => [
+      `${theme.symbol(finding.tone)} ${finding.id} ${finding.title}: ${finding.action}`,
+      ...(finding.issue?.details ?? []).map((detail) => `  - ${detail}`)
+    ]),
+    ...collectFollowUps(result).map((note) => `NOTE ${note}`),
+    `App Store Connect: ${translator.t(
       `output.appStoreConnect.connection.${result.app_store_connect.status}`
     )}`
-  );
-
-  if (result.app_store_connect.warnings.length > 0) {
-    lines.push(`${translator.t("output.appStoreConnect.warnings")}:`);
-    result.app_store_connect.warnings.forEach((warning) => lines.push(`- ${warning}`));
-  }
-
-  if (result.app_store_connect.notes.length > 0) {
-    lines.push(`${translator.t("output.appStoreConnect.notes")}:`);
-    result.app_store_connect.notes.forEach((note) => lines.push(`- ${note}`));
-  }
-
-  if (result.app_store_connect.missing_env.length > 0) {
-    lines.push(
-      `${translator.t("output.appStoreConnect.missingEnv")}: ${result.app_store_connect.missing_env.join(", ")}`
-    );
-  }
+  ];
 
   if (result.baseline) {
     lines.push(
@@ -936,207 +526,11 @@ function formatCiScanReport(
         newCount: result.baseline.summary.new_items,
         resolvedCount: result.baseline.summary.resolved_items
       })}`,
-      `${translator.t("output.baseline.comparedAgainst")}: ${result.baseline.path}`
-    );
-
-    if (result.baseline.baseline_scanned_at) {
-      lines.push(
-        `${translator.t("output.baseline.scannedAt")}: ${result.baseline.baseline_scanned_at}`
-      );
-    }
-
-    if (!result.baseline.has_changes) {
-      lines.push(translator.t("output.baseline.noChanges"));
-    } else {
-      const diffLines: Array<[label: string, values: string[]]> = [
-        [
-          translator.t("output.baseline.blockingIssuesNew"),
-          result.baseline.blocking_issues.new_ids
-        ],
-        [
-          translator.t("output.baseline.blockingIssuesResolved"),
-          result.baseline.blocking_issues.resolved_ids
-        ],
-        [translator.t("output.baseline.warningsNew"), result.baseline.warnings.new_ids],
-        [
-          translator.t("output.baseline.warningsResolved"),
-          result.baseline.warnings.resolved_ids
-        ],
-        [
-          translator.t("output.baseline.missingInputsNew"),
-          result.baseline.missing_inputs.new_keys
-        ],
-        [
-          translator.t("output.baseline.missingInputsResolved"),
-          result.baseline.missing_inputs.resolved_keys
-        ]
-      ];
-
-      diffLines
-        .filter(([, values]) => values.length > 0)
-        .forEach(([label, values]) =>
-          lines.push(`${label}: ${formatBaselineValueList(values, translator)}`)
-        );
-    }
-  }
-
-  if (result.next_steps.length > 0) {
-    lines.push(`${translator.t("output.nextSteps")}:`);
-    result.next_steps.slice(0, 3).forEach((step) => {
-      lines.push(
-        `- [${translator.t(`output.nextSteps.priority.${step.priority}`)}] ${step.title}: ${step.detail}`
-      );
-    });
-
-    if (result.next_steps.length > 3) {
-      lines.push(
-        translator.t("output.nextSteps.more", {
-          count: result.next_steps.length - 3
-        })
-      );
-    }
-  }
-
-  return lines.join("\n");
-}
-
-function formatStandardScanReport(
-  result: ScanResult,
-  translator: Translator,
-  mode: HumanOutputMode
-): string {
-  const lines = [
-    ...createPanel(
-      "PREFLIGHT",
-      translator.t("output.brand.tagline"),
-      mode
-    ),
-    "",
-    renderLabelValue(
-      translator.t("output.riskLevel"),
-      colorizeRisk(mode, result.risk_level),
-      mode
-    ),
-    renderLabelValue(
-      translator.t("output.riskScore"),
-      colorize(mode, "strong", `${result.risk_score}/100`),
-      mode
-    ),
-    renderLabelValue(
-      translator.t("output.likelyReject"),
-      result.likely_rejection
-        ? colorize(mode, "fail", translator.t("output.yes"))
-        : colorize(mode, "ok", translator.t("output.no")),
-      mode
-    ),
-    renderLabelValue(translator.t("output.configPath"), result.config_path, mode),
-    renderLabelValue(translator.t("output.scannedAt"), result.scanned_at, mode),
-    "",
-    renderSectionTitle(translator.t("output.surface.title"), mode, "🧭")
-  ];
-
-  buildSurfaceRows(result, translator).forEach((row) => {
-    lines.push(renderStatusRow(row.label, row.status, mode));
-  });
-
-  if (result.primary_reason) {
-    lines.push(
-      "",
-      renderSectionTitle(translator.t("output.primaryReason"), mode, "🎯"),
-      `  ${result.primary_reason}`
-    );
-  }
-
-  lines.push("", ...formatDiscoverySection(result, translator, mode));
-
-  if (result.blocking_issues.length > 0) {
-    lines.push(
-      "",
-      renderSectionTitle(
-        `${translator.t("output.blockingIssues")} (${result.blocking_issues.length})`,
-        mode,
-        "🚫"
+      ...getBaselineRows(result.baseline, translator).map(
+        ([label, value]) => `${label}: ${value}`
       )
     );
-    result.blocking_issues.forEach((issue) => {
-      lines.push(...formatIssueBlock(issue, translator, mode), "");
-    });
   }
-
-  if (result.warnings.length > 0) {
-    lines.push(
-      "",
-      renderSectionTitle(
-        `${translator.t("output.warnings")} (${result.warnings.length})`,
-        mode,
-        "⚠️"
-      )
-    );
-    result.warnings.forEach((issue) => {
-      lines.push(...formatIssueBlock(issue, translator, mode), "");
-    });
-  }
-
-  if (result.blocking_issues.length === 0 && result.warnings.length === 0) {
-    lines.push("", `  ${translator.t("output.issuesNone")}`);
-  }
-
-  const totalChecks =
-    result.passed_checks.length +
-    result.blocking_issues.length +
-    result.warnings.length;
-
-  lines.push(
-    "",
-    renderLabelValue(
-      translator.t("output.passed"),
-      translator.t("output.passedSummary", {
-        passedCount: result.passed_checks.length,
-        ruleCount: totalChecks
-      }),
-      mode
-    ),
-    `  ${colorize(mode, "muted", result.rule_coverage_note)}`
-  );
-
-  if (result.config_warnings.length > 0) {
-    lines.push("", renderSectionTitle(translator.t("output.configWarnings"), mode, "🛠️"));
-    result.config_warnings.forEach((warning) => {
-      lines.push(`  - ${warning}`);
-    });
-  }
-
-  if (result.missing_inputs.length > 0) {
-    lines.push(
-      "",
-      renderSectionTitle(
-        `${translator.t("output.missingInputs.title")} (${result.missing_inputs.length})`,
-        mode,
-        "📝"
-      )
-    );
-    result.missing_inputs.forEach((missingInput) => {
-      lines.push(...formatMissingInputBlock(missingInput, translator, mode), "");
-    });
-  }
-
-  if (result.baseline) {
-    lines.push("", ...formatBaselineSection(result.baseline, translator, mode));
-  }
-
-  lines.push(
-    "",
-    renderSectionTitle(translator.t("output.reviewerPack.title"), mode, "🧾"),
-    ...formatReviewReadinessTemplate(result.review_readiness, translator, mode),
-    "",
-    renderSectionTitle(translator.t("output.appStoreConnect.title"), mode, "🔌"),
-    ...formatAppStoreConnectSection(result.app_store_connect, translator, mode),
-    "",
-    renderSectionTitle(translator.t("output.verdict"), mode, "🏁"),
-    renderVerdictLine(result.risk_level, translator, mode),
-    "",
-    ...formatNextStepsSection(result, translator, mode)
-  );
 
   return lines.join("\n");
 }
@@ -1144,153 +538,188 @@ function formatStandardScanReport(
 export function formatHumanScanReport(
   result: ScanResult,
   translator: Translator,
-  options: {
-    ci?: boolean;
-    plain?: boolean;
-    outputMode?: HumanOutputMode;
-  } = {}
+  options: HumanOutputOptions & { ci?: boolean; verbose?: boolean } = {}
 ): string {
   if (options.ci) {
     return formatCiScanReport(result, translator);
   }
 
-  const mode = resolveHumanOutputMode(options);
-  return formatStandardScanReport(result, translator, mode);
+  const theme = createTheme(options);
+  const verbose = options.verbose ?? false;
+  const findings = collectFindings(result, translator);
+  const verdict = getVerdict(result);
+  const appName = result.discovery.evidence
+    .filter((entry) => entry.key === "app.name")
+    .at(-1)?.value;
+  const projectType =
+    result.discovery.project_type === "unknown"
+      ? undefined
+      : translator.t(`projectType.${result.discovery.project_type}`);
+
+  const lines = [
+    renderHeader(theme, [appName, projectType]),
+    "",
+    `  ${theme.symbol(verdict.tone)} ${theme.style(
+      "strong",
+      theme.style(verdict.tone, translator.t(verdict.key))
+    )}   ${translator.t("output.report.risk", { score: result.risk_score })}`,
+    ...wrapText(summarizeChecks(result, findings, translator), 4, theme, "muted")
+  ];
+
+  if (findings.length > 0) {
+    lines.push("", `  ${theme.style("strong", translator.t("output.report.toFix"))}`);
+    findings.forEach((finding, index) => {
+      if (verbose && index > 0) {
+        lines.push("");
+      }
+      lines.push(...renderFinding(finding, result, translator, theme, verbose));
+    });
+  }
+
+  lines.push(
+    ...renderSection(
+      translator.t("output.report.followUps"),
+      renderBullets(collectFollowUps(result), theme),
+      theme
+    )
+  );
+
+  if (result.baseline) {
+    lines.push(...renderBaseline(result.baseline, translator, theme, verbose));
+  }
+
+  // With no evaluated rules every entry would read "skipped".
+  if (result.passed_checks.length > 0) {
+    lines.push("", ...renderStatusStrip(result, findings, translator, theme));
+  }
+
+  if (!verbose) {
+    lines.push("", ...wrapText(translator.t("output.report.verboseHint"), 2, theme, "muted"));
+    return lines.join("\n");
+  }
+
+  lines.push(
+    ...renderUnverified(result, translator, theme),
+    ...renderSection(
+      translator.t("output.reviewerPack.title"),
+      renderReadinessItems(result.review_readiness, translator, theme),
+      theme
+    ),
+    ...renderSuggestedNotes(result.review_readiness, translator, theme),
+    ...renderDiscovery(result, translator, theme),
+    ...renderAppStoreConnect(result.app_store_connect, translator, theme),
+    "",
+    ...wrapText(result.rule_coverage_note, 2, theme, "muted")
+  );
+
+  return lines.join("\n");
 }
 
 export function formatScanUpdateNotice(
   update: CliUpdateInfo,
   translator: Translator,
-  options: {
-    ci?: boolean;
-    plain?: boolean;
-    outputMode?: HumanOutputMode;
-  } = {}
+  options: HumanOutputOptions & { ci?: boolean } = {}
 ): string {
+  const title = translator.t("output.updateAvailable.title");
+  const detail = translator.t("output.updateAvailable.detail", {
+    currentVersion: update.currentVersion,
+    latestVersion: update.latestVersion
+  });
+  const commandLabel = translator.t("output.updateAvailable.commandLabel");
+
   if (options.ci) {
-    return [
-      `${translator.t("output.updateAvailable.title")}: ${translator.t("output.updateAvailable.detail", {
-        currentVersion: update.currentVersion,
-        latestVersion: update.latestVersion
-      })}`,
-      `${translator.t("output.updateAvailable.commandLabel")}: ${update.updateCommand}`
-    ].join("\n");
+    return `${title}: ${detail}\n${commandLabel}: ${update.updateCommand}`;
   }
 
-  const mode = resolveHumanOutputMode(options);
+  const theme = createTheme(options);
 
   return [
-    renderSectionTitle(translator.t("output.updateAvailable.title"), mode, "🆕"),
-    renderToneLine(
-      translator.t("output.updateAvailable.detail", {
-        currentVersion: update.currentVersion,
-        latestVersion: update.latestVersion
-      }),
-      "warn",
-      mode,
-      "⬆️"
-    ),
-    `  ${colorize(mode, "muted", translator.t("output.updateAvailable.commandLabel"))} ${colorize(
-      mode,
-      "strong",
-      update.updateCommand
-    )}`
+    `  ${theme.style("strong", title)}`,
+    ...wrapText(detail, 2, theme),
+    `  ${theme.style("muted", commandLabel)} ${update.updateCommand}`
   ].join("\n");
 }
 
 export function formatHumanReviewReadiness(
   reviewReadiness: ReviewReadinessReport,
   translator: Translator,
-  options: {
-    plain?: boolean;
-    outputMode?: HumanOutputMode;
-  } = {}
+  options: HumanOutputOptions = {}
 ): string {
-  const mode = resolveHumanOutputMode(options);
+  const theme = createTheme(options);
+  const complete = reviewReadiness.status === "complete";
+  const tone: Tone = complete ? "ok" : "fail";
 
   return [
-    ...createPanel("PREFLIGHT", translator.t("output.brand.tagline"), mode),
+    renderHeader(theme, []),
     "",
-    renderSectionTitle(translator.t("output.reviewerPack.title"), mode, "🧾"),
-    ...formatReviewReadinessTemplate(reviewReadiness, translator, mode),
+    `  ${theme.symbol(tone)} ${theme.style(
+      tone,
+      translator.t(
+        complete ? "output.reviewerPack.complete" : "output.reviewerPack.incomplete"
+      )
+    )}`,
     "",
-    renderSectionTitle(translator.t("output.verdict"), mode, "🏁"),
-    reviewReadiness.status === "complete"
-      ? renderToneLine(
-          translator.t("output.reviewerPack.complete"),
-          "ok",
-          mode,
-          "✅"
-        )
-      : renderToneLine(
-          translator.t("output.reviewerPack.incomplete"),
-          "fail",
-          mode,
-          "🛑"
-        )
+    ...renderReadinessItems(reviewReadiness, translator, theme),
+    ...renderSection(
+      translator.t("output.reviewerPack.notes"),
+      renderBullets(reviewReadiness.notes, theme),
+      theme
+    ),
+    ...renderSuggestedNotes(reviewReadiness, translator, theme)
   ].join("\n");
 }
 
 export function formatRulesTable(
   rules: RuleDefinition<any>[],
   translator: Translator,
-  options: {
-    includeMetadata?: boolean;
-    plain?: boolean;
-    outputMode?: HumanOutputMode;
-  } = {}
+  options: HumanOutputOptions & { includeMetadata?: boolean } = {}
 ): string {
-  const mode = resolveHumanOutputMode(options);
-  const lines: string[] = [
-    ...createPanel("PREFLIGHT", translator.t("output.brand.tagline"), mode),
-    "",
-    renderSectionTitle(translator.t("output.rules.title"), mode, "📚")
+  const theme = createTheme(options);
+  const idWidth = Math.max(0, ...rules.map((rule) => rule.id.length));
+  const severityWidth = Math.max(
+    0,
+    ...rules.map((rule) => translator.t(`severity.${rule.severity}`).length)
+  );
+  const lines = [
+    renderHeader(theme, [translator.t("output.rule.total", { count: rules.length })])
   ];
 
   if (options.includeMetadata) {
     lines.push(
-      renderLabelValue(
-        translator.t("output.rule.version"),
-        RULESET_METADATA.version,
-        mode
+      "",
+      ...renderFields(
+        [
+          [translator.t("output.rule.version"), RULESET_METADATA.version],
+          [translator.t("output.rule.lastVerified"), RULESET_METADATA.lastVerified]
+        ],
+        theme
       ),
-      renderLabelValue(
-        translator.t("output.rule.lastVerified"),
-        RULESET_METADATA.lastVerified,
-        mode
-      ),
-      `  ${colorize(mode, "muted", translator.t("output.rule.remoteDeferred"))}`,
-      ""
+      ...wrapText(translator.t("output.rule.remoteDeferred"), 2, theme, "muted")
     );
   }
 
-  lines.push(renderLabelValue(translator.t("output.rule.total", {
-    count: rules.length
-  }), "", mode));
-
-  const head = [
-    translator.t("output.rule.column.id"),
-    translator.t("output.rule.column.category"),
-    translator.t("output.rule.column.severity"),
-    translator.t("output.rule.column.guideline"),
-    translator.t("output.rule.column.lastVerified")
-  ].map((value) => colorize(mode, "brand", value));
-
-  const table = new Table({
-    head
+  new Set(rules.map((rule) => rule.category)).forEach((category) => {
+    lines.push(
+      ...renderSection(
+        translator.t(`category.${category}`),
+        rules
+          .filter((rule) => rule.category === category)
+          .flatMap((rule) => {
+            const severity = translator.t(`severity.${rule.severity}`);
+            const severityTone: Tone =
+              rule.severity === "high" ? "fail" : rule.severity === "medium" ? "warn" : "skip";
+            return [
+              `  ${rule.id.padEnd(idWidth)}  ${theme.style(
+                severityTone,
+                severity.padEnd(severityWidth)
+              )}  ${translator.t(rule.titleKey)}`,
+              `  ${" ".repeat(idWidth + severityWidth + 4)}${theme.style("muted", rule.guideline)}`
+            ];
+          }),
+        theme
+      )
+    );
   });
-
-  rules.forEach((rule) => {
-    table.push([
-      rule.id,
-      translator.t(`category.${rule.category}`),
-      translator.t(`severity.${rule.severity}`),
-      rule.guideline,
-      rule.lastVerified
-    ]);
-  });
-
-  lines.push(table.toString());
 
   return lines.join("\n");
 }

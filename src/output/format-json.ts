@@ -1,3 +1,4 @@
+import { getGuidelineUrl } from "../rules/guideline-links";
 import type {
   ReviewReadinessReport,
   RuleDefinition,
@@ -23,6 +24,7 @@ export function formatRulesJson(
       rules: rules.map((rule) => ({
         id: rule.id,
         guideline: rule.guideline,
+        guideline_url: getGuidelineUrl(rule.guideline),
         category: rule.category,
         severity: rule.severity,
         lastVerified: rule.lastVerified
