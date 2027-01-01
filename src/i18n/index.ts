@@ -298,6 +298,10 @@ const englishMessages: MessageCatalog = {
     "Saved App Store Connect config at {path} could not be read: {message}",
   "appStoreConnect.warning.localConfigInvalid":
     "Saved App Store Connect config at {path} is invalid: {message}",
+  "appStoreConnect.warning.privateKeyNotFound":
+    "The App Store Connect private key was not found at {path}.",
+  "appStoreConnect.warning.savedKeyFix":
+    "Restore the file or update `privateKeyPath` in {path}. To set up a new key, delete that config file and scan again in a terminal.",
   "appStoreConnect.warning.privateKeyUnreadable":
     "App Store Connect private key could not be read: {message}",
   "appStoreConnect.warning.bundleIdMissing":
@@ -388,6 +392,8 @@ const englishMessages: MessageCatalog = {
     "Run Preflight from the mobile app root or point it at a supported iOS project directory.",
   "discovery.warning.configFallback":
     "No supported local iOS project was discovered. Continuing with config-only inputs.",
+  "discovery.warning.notDownloaded":
+    "These files are in iCloud and could not be downloaded, so they were not checked: {files}. In Finder, right-click the project folder, choose Download Now, then scan again.",
   "discovery.warning.pbxprojUnreadable":
     "The Xcode project file exists, but `project.pbxproj` could not be read.",
 
@@ -867,6 +873,10 @@ const turkishMessages: MessageCatalog = {
     "{path} konumundaki kaydedilmiş App Store Connect ayarı okunamadı: {message}",
   "appStoreConnect.warning.localConfigInvalid":
     "{path} konumundaki kaydedilmiş App Store Connect ayarı geçersiz: {message}",
+  "appStoreConnect.warning.privateKeyNotFound":
+    "App Store Connect private key {path} konumunda bulunamadı.",
+  "appStoreConnect.warning.savedKeyFix":
+    "Dosyayı geri koyun veya {path} içindeki `privateKeyPath` değerini güncelleyin. Yeni bir key kurmak için bu config dosyasını silip terminalde tekrar tarayın.",
   "appStoreConnect.warning.privateKeyUnreadable":
     "App Store Connect private key okunamadı: {message}",
   "appStoreConnect.warning.bundleIdMissing":
@@ -958,6 +968,8 @@ const turkishMessages: MessageCatalog = {
     "Preflight'i mobil uygulama kökünden çalıştırın veya desteklenen bir iOS proje dizinine yönlendirin.",
   "discovery.warning.configFallback":
     "Desteklenen yerel bir iOS projesi keşfedilemedi. Tarama sadece config girdileriyle sürdürülüyor.",
+  "discovery.warning.notDownloaded":
+    "Bu dosyalar iCloud'da ve indirilemedi, bu yüzden kontrol edilmedi: {files}. Finder'da proje klasörüne sağ tıklayıp Şimdi İndir'i seçin, sonra tekrar tarayın.",
   "discovery.warning.pbxprojUnreadable":
     "Xcode proje dosyası var ancak `project.pbxproj` okunamadı.",
 

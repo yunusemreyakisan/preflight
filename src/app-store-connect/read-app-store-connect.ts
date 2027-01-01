@@ -1,10 +1,10 @@
-import fs from "node:fs";
 import { createPrivateKey, createSign } from "node:crypto";
 
 import {
   readAppStoreConnectLocalConfig,
   runGuidedAppStoreConnectSetup
 } from "./local-config";
+import { readTextFile } from "../files/read-text-file";
 import { collectFieldSources } from "../config/object-helpers";
 import type { PreflightConfig, PreflightConfigOverride } from "../config/schema";
 import type {
@@ -401,14 +401,18 @@ function readPrivateKeyFromPath(
   try {
     return {
       ok: true,
-      privateKey: fs.readFileSync(privateKeyPath, "utf8")
+      privateKey: readTextFile(privateKeyPath)
     };
   } catch (error) {
+    const isMissing = (error as NodeJS.ErrnoException).code === "ENOENT";
+
     return {
       ok: false,
-      warning: translator.t("appStoreConnect.warning.privateKeyUnreadable", {
-        message: error instanceof Error ? error.message : String(error)
-      })
+      warning: isMissing
+        ? translator.t("appStoreConnect.warning.privateKeyNotFound", { path: privateKeyPath })
+        : translator.t("appStoreConnect.warning.privateKeyUnreadable", {
+            message: error instanceof Error ? error.message : String(error)
+          })
     };
   }
 }
@@ -590,13 +594,16 @@ async function resolveCredentials(options: {
       };
     }
 
-    return resolveGuidedCredentials({
-      allowInteractiveSetup: options.allowInteractiveSetup ?? false,
-      initialWarnings: [privateKeyResult.warning],
-      missingEnv,
-      runtime: options.runtime,
-      translator: options.translator
-    });
+    // The saved IDs are still valid, so only the key file needs attention.
+    return {
+      ok: false,
+      report: createBaseReport("unavailable", [
+        `${privateKeyResult.warning} ${options.translator.t(
+          "appStoreConnect.warning.savedKeyFix",
+          { path: localConfigResult.configPath }
+        )}`
+      ])
+    };
   }
 
   if (localConfigResult.status === "invalid") {

@@ -58,11 +58,10 @@ jobs:
 
         ## Release Notes
 
-        - Reports lead with the verdict and list each problem once. Use `--verbose` for full details.
-        - Checks that lack the facts they need are reported as not verified instead of passed.
-        - Rules follow Apple's published requirements and link to the matching guideline.
-        - Project discovery reads the iOS app target and ignores extensions, web, and Android assets.
-        - `preflight init` creates an empty template, so example values are never read as facts.
+        - Subscriptions in StoreKit files are detected, so apps that sell only subscriptions are no longer blocked by mistake.
+        - Files that are still in iCloud are reported instead of making the scan wait forever.
+        - A missing App Store Connect key file is named directly, with steps to fix it.
+        - Screenshot folders named after a display size, such as `screenshots/69`, are recognized.
 
         ## Upgrading from 0.5
 
