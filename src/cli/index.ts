@@ -15,6 +15,7 @@ type CommandOptions = {
   skipAppStoreConnect?: boolean;
   plain?: boolean;
   strict?: boolean;
+  verbose?: boolean;
   lang?: string;
   update?: boolean;
   output?: string;
@@ -50,6 +51,7 @@ export function buildProgram(argv = process.argv): Command {
     .option("--annotations <target>", translator.t("cli.option.annotations"))
     .option("--skip-app-store-connect", translator.t("cli.option.skipAppStoreConnect"))
     .option("--strict", translator.t("cli.option.strict"))
+    .option("--verbose", translator.t("cli.option.verbose"))
     .action(async (options: CommandOptions, command: Command) => {
       const globalOptions = command.optsWithGlobals<CommandOptions>();
       const { output, exitCode } = await runScan({
@@ -61,6 +63,7 @@ export function buildProgram(argv = process.argv): Command {
         skipAppStoreConnect: options.skipAppStoreConnect,
         plain: globalOptions.plain,
         strict: options.strict,
+        verbose: options.verbose,
         lang: globalOptions.lang,
         checkForUpdates: true
       });

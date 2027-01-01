@@ -1,3 +1,4 @@
+import { getGuidelineUrl } from "./guideline-links";
 import type {
   Issue,
   PassedCheck,
@@ -34,6 +35,7 @@ export function createIssueFromRule(
     id: rule.id,
     title: translator.t(rule.titleKey, failure.vars),
     guideline: rule.guideline,
+    guideline_url: getGuidelineUrl(rule.guideline),
     severity: rule.severity,
     category: rule.category,
     message: translator.t(rule.messageKey, failure.vars),

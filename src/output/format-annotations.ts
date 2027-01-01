@@ -27,7 +27,7 @@ function formatIssueAnnotation(level: AnnotationLevel, issue: Issue): string {
   return formatAnnotation(
     level,
     `[${issue.id}] ${issue.title}`,
-    `${issue.message} Fix: ${issue.fix}`
+    `${issue.message} Fix: ${issue.fix}${issue.guideline_url ? ` ${issue.guideline_url}` : ""}`
   );
 }
 

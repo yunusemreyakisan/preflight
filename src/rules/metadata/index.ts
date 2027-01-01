@@ -1,7 +1,7 @@
 import type { RuleDefinition } from "../../types";
 import type { ScanInput } from "../../scanner/build-scan-input";
 
-const LAST_VERIFIED = "2026-03-23";
+const LAST_VERIFIED = "2027-01-01";
 const competitorPatterns = [
   "instagram",
   "tiktok",
@@ -14,6 +14,8 @@ const competitorPatterns = [
   "netflix",
   "chatgpt"
 ];
+const MAX_KEYWORD_BYTES = 100;
+const MAX_SCREENSHOTS_PER_SET = 10;
 const pricingClaimPattern =
   /\bfree\b|\bdiscount\b|\bsale\b|\blimited time\b|\bbest free\b|\$\d+/i;
 
@@ -37,7 +39,27 @@ function collectKeywordViolations(input: ScanInput): string[] {
     ...input.config.metadata.localizations.map((entry) => entry.keywords)
   ].filter(Boolean);
 
-  return entries.filter((value) => value.trim().length > 100);
+  return entries.filter((value) => Buffer.byteLength(value.trim(), "utf8") > MAX_KEYWORD_BYTES);
+}
+
+// App Store Connect limits screenshots per device size and localization.
+function collectOversizedScreenshotSets(input: ScanInput): string[] {
+  const counts = new Map<string, number>();
+
+  input.screenshotAssets
+    // Files of an unknown size may belong to different sets.
+    .filter((asset) => asset.exists && asset.deviceType !== "unknown")
+    .forEach((asset) => {
+      const locales = asset.locales.length > 0 ? asset.locales : ["default"];
+      locales.forEach((locale) => {
+        const key = `${locale} / ${asset.deviceType}`;
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+      });
+    });
+
+  return [...counts]
+    .filter(([, count]) => count > MAX_SCREENSHOTS_PER_SET)
+    .map(([key, count]) => `${key}: ${count} screenshots`);
 }
 
 function collectCompetitors(input: ScanInput): string[] {
@@ -57,7 +79,7 @@ function collectCompetitors(input: ScanInput): string[] {
 export const metadataRules: RuleDefinition<ScanInput>[] = [
   {
     id: "META_001",
-    guideline: "2.3 Accurate Metadata",
+    guideline: "2.3.3 Screenshots",
     category: "metadata",
     severity: "high",
     lastVerified: LAST_VERIFIED,
@@ -82,7 +104,7 @@ export const metadataRules: RuleDefinition<ScanInput>[] = [
   },
   {
     id: "META_002",
-    guideline: "2.3 Accurate Metadata",
+    guideline: "2.3.3 Screenshots",
     category: "metadata",
     severity: "high",
     lastVerified: LAST_VERIFIED,
@@ -95,15 +117,17 @@ export const metadataRules: RuleDefinition<ScanInput>[] = [
       }
 
       const existingAssets = input.screenshotAssets.filter((asset) => asset.exists);
+      const missingAssets = input.screenshotAssets.filter((asset) => !asset.exists);
 
-      return existingAssets.length < 3
+      const oversizedSets = collectOversizedScreenshotSets(input);
+
+      return existingAssets.length === 0 || missingAssets.length > 0 || oversizedSets.length > 0
         ? {
             passed: false,
             details: [
               `${existingAssets.length} screenshot file(s) available`,
-              ...input.screenshotAssets
-                .filter((asset) => !asset.exists)
-                .map((asset) => `Missing file: ${asset.declaredPath}`)
+              ...oversizedSets,
+              ...missingAssets.map((asset) => `Missing file: ${asset.declaredPath}`)
             ]
           }
         : { passed: true };
@@ -131,7 +155,7 @@ export const metadataRules: RuleDefinition<ScanInput>[] = [
   },
   {
     id: "META_004",
-    guideline: "2.3 Accurate Metadata",
+    guideline: "2.3.7 App Name and Keywords",
     category: "metadata",
     severity: "low",
     lastVerified: LAST_VERIFIED,
@@ -151,7 +175,7 @@ export const metadataRules: RuleDefinition<ScanInput>[] = [
   },
   {
     id: "META_005",
-    guideline: "2.3 Accurate Metadata",
+    guideline: "2.3.7 App Name and Keywords",
     category: "metadata",
     severity: "low",
     lastVerified: LAST_VERIFIED,
@@ -171,7 +195,7 @@ export const metadataRules: RuleDefinition<ScanInput>[] = [
   },
   {
     id: "META_006",
-    guideline: "2.3 Accurate Metadata",
+    guideline: "2.3.7 App Name and Keywords",
     category: "metadata",
     severity: "low",
     lastVerified: LAST_VERIFIED,

@@ -3,6 +3,12 @@ import path from "node:path";
 
 import { collectFieldSources, setPathValue } from "../config/object-helpers";
 import type { PreflightConfigOverride } from "../config/schema";
+import {
+  classifyDeviceType,
+  detectScreenshotLocales,
+  isAppStoreScreenshot
+} from "./screenshots";
+import { findAppTarget, resolveBuildVariables } from "./xcode-target";
 import type {
   DiscoveryEvidence,
   DiscoveryReport,
@@ -12,7 +18,7 @@ import type {
   Translator
 } from "../types";
 
-const DISCOVERY_LAST_VERIFIED = "2026-03-23";
+const DISCOVERY_LAST_VERIFIED = "2027-01-01";
 const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".webp"]);
 const SKIP_DIRS = new Set([
   ".git",
@@ -309,29 +315,6 @@ function extractRequiredReasonApiCount(content: string): number {
   return (arrayMatch[1].match(/<dict>/g) ?? []).length;
 }
 
-function classifyDeviceType(filePath: string): string {
-  const normalized = filePath.toLowerCase();
-
-  if (/6[._-]?7/.test(normalized)) {
-    return "iphone-6.7";
-  }
-
-  if (/6[._-]?5/.test(normalized)) {
-    return "iphone-6.5";
-  }
-
-  if (/5[._-]?5/.test(normalized)) {
-    return "iphone-5.5";
-  }
-
-  return "iphone-6.7";
-}
-
-function detectLocalesFromPath(filePath: string): string[] {
-  const matches = filePath.match(/[a-z]{2}-[A-Z]{2}/g) ?? [];
-  return [...new Set(matches)];
-}
-
 function buildDiscoveryIssue(
   translator: Translator,
   projectRoot: string
@@ -367,6 +350,20 @@ function pushEvidence(
 
 function uniqueStrings(values: string[]): string[] {
   return [...new Set(values.filter(Boolean))];
+}
+
+/** Prefers the app's own manifest over the ones in extensions. */
+function findPrivacyManifest(iosRoot: string, infoPlistPath?: string): string | undefined {
+  const appDir = infoPlistPath ? path.dirname(infoPlistPath) : undefined;
+  const rank = (filePath: string) => {
+    const inAppDir = appDir && !path.relative(appDir, filePath).startsWith("..");
+    return inAppDir ? 0 : path.relative(iosRoot, filePath).split(path.sep).length;
+  };
+
+  return findAllMatchingFiles(
+    iosRoot,
+    (entryPath, entryName) => entryName === "PrivacyInfo.xcprivacy" && !/tests?\//i.test(path.relative(iosRoot, entryPath))
+  ).sort((left, right) => rank(left) - rank(right))[0];
 }
 
 function parseStoreKitProducts(filePath: string): { productIds: string[]; productCount: number } {
@@ -448,29 +445,69 @@ export function discoverProject(options: {
   if (!pbxprojContent) {
     report.warnings.push(options.translator.t("discovery.warning.pbxprojUnreadable"));
   } else {
-    const bundleIds = collectMatches(
-      pbxprojContent,
-      /PRODUCT_BUNDLE_IDENTIFIER\s*=\s*([^;]+);/g
-    );
-    const productNames = collectMatches(
-      pbxprojContent,
-      /PRODUCT_NAME\s*=\s*([^;]+);/g
-    );
+    const appTarget = findAppTarget(pbxprojContent);
+    // Without a readable app target, fall back to every setting in the file.
+    const settings = appTarget?.settings ?? pbxprojContent;
+    const bundleIds = collectMatches(settings, /PRODUCT_BUNDLE_IDENTIFIER\s*=\s*([^;]+);/g);
+    const productNames = collectMatches(settings, /PRODUCT_NAME\s*=\s*([^;]+);/g);
     const infoPlistCandidates = collectMatches(
-      pbxprojContent,
-      /INFOPLIST_FILE\s*=\s*([^;]+);/g
+      settings,
+      /(?<!\w)INFOPLIST_FILE\s*=\s*([^;]+);/g
     );
     const entitlementsCandidates = collectMatches(
-      pbxprojContent,
+      settings,
       /CODE_SIGN_ENTITLEMENTS\s*=\s*([^;]+);/g
     );
     const trackingDescriptionCandidates = collectMatches(
-      pbxprojContent,
+      settings,
       /INFOPLIST_KEY_NSUserTrackingUsageDescription\s*=\s*([^;]+);/g
     );
+    const generatedDisplayName = collectMatches(
+      settings,
+      /INFOPLIST_KEY_CFBundleDisplayName\s*=\s*([^;]+);/g
+    )[0];
 
-    const preferredProductName = chooseNonTestValue(productNames);
-    const preferredBundleId = chooseNonTestValue(bundleIds);
+    // Without an app target, the highest value avoids false blockers.
+    const deploymentTarget = [
+      appTarget?.settings,
+      appTarget?.inheritedSettings,
+      pbxprojContent
+    ]
+      .map(
+        (source) =>
+          collectMatches(
+            source ?? "",
+            /IPHONEOS_DEPLOYMENT_TARGET\s*=\s*"?(\d+(?:\.\d+)*)"?\s*;/g
+          ).sort((left, right) => Number.parseFloat(right) - Number.parseFloat(left))[0]
+      )
+      .find(Boolean);
+
+    if (deploymentTarget) {
+      setPathValue(
+        discovered as UnknownRecord,
+        "submission.deploymentTarget",
+        deploymentTarget
+      );
+      pushEvidence(
+        report.evidence,
+        "submission.deploymentTarget",
+        pbxprojPath,
+        deploymentTarget,
+        "Found in project.pbxproj"
+      );
+    }
+
+    const fallbackName = appTarget?.name || path.basename(xcodeprojPath, ".xcodeproj");
+    const productName =
+      resolveBuildVariables(chooseNonTestValue(productNames), { TARGET_NAME: fallbackName }) ??
+      fallbackName;
+    const buildVariables = { TARGET_NAME: fallbackName, PRODUCT_NAME: productName };
+    const preferredProductName =
+      resolveBuildVariables(generatedDisplayName, buildVariables) ?? productName;
+    const preferredBundleId = resolveBuildVariables(
+      chooseNonTestValue(bundleIds),
+      buildVariables
+    );
 
     if (preferredProductName) {
       setPathValue(discovered as UnknownRecord, "app.name", preferredProductName);
@@ -488,8 +525,7 @@ export function discoverProject(options: {
       );
     }
 
-    const targetName =
-      preferredProductName ?? path.basename(xcodeprojPath, ".xcodeproj");
+    const targetName = fallbackName;
     const infoPlistPath = resolveProjectFilePath(
       chooseNonTestValue(infoPlistCandidates),
       iosRoot,
@@ -534,9 +570,11 @@ export function discoverProject(options: {
     const infoPlistContent = readTextIfExists(infoPlistPath);
 
     if (infoPlistContent) {
-      const displayName =
-        extractXmlPlistValue(infoPlistContent, "CFBundleDisplayName") ??
-        extractXmlPlistValue(infoPlistContent, "CFBundleName");
+      const displayName = ["CFBundleDisplayName", "CFBundleName"]
+        .map((key) =>
+          resolveBuildVariables(extractXmlPlistValue(infoPlistContent, key), buildVariables)
+        )
+        .find(Boolean);
 
       if (displayName) {
         setPathValue(discovered as UnknownRecord, "app.name", displayName);
@@ -589,12 +627,7 @@ export function discoverProject(options: {
     }
   }
 
-  const privacyManifestPath =
-    findFirstMatchingFile(iosRoot, (entryPath, entryName) => {
-      return entryName === "PrivacyInfo.xcprivacy" && !entryPath.includes("/Pods/");
-    }) ?? findFirstMatchingFile(projectRoot, (entryPath, entryName) => {
-      return entryName === "PrivacyInfo.xcprivacy" && !entryPath.includes("/Pods/");
-    });
+  const privacyManifestPath = findPrivacyManifest(iosRoot, report.info_plist_path);
 
   if (privacyManifestPath) {
     report.privacy_manifest_path = privacyManifestPath;
@@ -676,7 +709,7 @@ export function discoverProject(options: {
     (entryPath, entryName) => {
       return (
         IMAGE_EXTENSIONS.has(path.extname(entryName).toLowerCase()) &&
-        /screenshot|screen-shot|screen_shot|fastlane/i.test(entryPath)
+        isAppStoreScreenshot(path.relative(projectRoot, entryPath))
       );
     },
     6
@@ -685,7 +718,7 @@ export function discoverProject(options: {
   if (screenshotFiles.length > 0) {
     const screenshots = screenshotFiles.map((filePath) => ({
       path: path.relative(projectRoot, filePath),
-      locales: detectLocalesFromPath(filePath),
+      locales: detectScreenshotLocales(path.relative(projectRoot, filePath)),
       deviceType: classifyDeviceType(filePath)
     }));
     const deviceTypes = [...new Set(screenshots.map((entry) => entry.deviceType))];

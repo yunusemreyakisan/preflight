@@ -81,5 +81,6 @@ export type {
   ScreenshotAssetStatus,
   Severity,
   SupportedLocale,
-  Translator
+  Translator,
+  UnverifiedCheck
 } from "./types";

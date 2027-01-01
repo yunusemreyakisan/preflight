@@ -78,11 +78,13 @@ const appOverrideSchema = z.object({
 
 const submissionSchema = z.object({
   platform: z.literal("ios").default("ios"),
+  deploymentTarget: z.string().trim().default(""),
   primaryMarkets: z.array(z.string().trim().min(1)).default([])
 });
 
 const submissionOverrideSchema = z.object({
   platform: z.literal("ios").optional(),
+  deploymentTarget: z.string().trim().optional(),
   primaryMarkets: z.array(z.string().trim().min(1)).optional()
 });
 
@@ -98,7 +100,9 @@ const appCapabilitiesSchema = z.object({
   regionRestricted: z.boolean().default(false),
   regionRestrictionNotes: z.string().trim().default(""),
   vpnRequired: z.boolean().default(false),
-  ugcPresent: z.boolean().default(false)
+  ugcPresent: z.boolean().default(false),
+  accountCreationPresent: z.boolean().default(false),
+  accountDeletionPresent: z.boolean().default(false)
 });
 
 const appCapabilitiesOverrideSchema = z.object({
@@ -113,7 +117,9 @@ const appCapabilitiesOverrideSchema = z.object({
   regionRestricted: z.boolean().optional(),
   regionRestrictionNotes: z.string().trim().optional(),
   vpnRequired: z.boolean().optional(),
-  ugcPresent: z.boolean().optional()
+  ugcPresent: z.boolean().optional(),
+  accountCreationPresent: z.boolean().optional(),
+  accountDeletionPresent: z.boolean().optional()
 });
 
 const reviewSchema = z.object({
@@ -164,7 +170,9 @@ const privacySchema = z.object({
   requiredReasonApisDeclared: z.boolean().default(false),
   trackingUsed: z.boolean().default(false),
   trackingUsageDescriptionPresent: z.boolean().default(false),
-  dataCollectionMatchesLabel: z.boolean().default(true)
+  dataCollectionMatchesLabel: z.boolean().default(true),
+  thirdPartyAiSharing: z.boolean().default(false),
+  thirdPartyAiConsentPresent: z.boolean().default(false)
 });
 
 const privacyOverrideSchema = z.object({
@@ -175,7 +183,9 @@ const privacyOverrideSchema = z.object({
   requiredReasonApisDeclared: z.boolean().optional(),
   trackingUsed: z.boolean().optional(),
   trackingUsageDescriptionPresent: z.boolean().optional(),
-  dataCollectionMatchesLabel: z.boolean().optional()
+  dataCollectionMatchesLabel: z.boolean().optional(),
+  thirdPartyAiSharing: z.boolean().optional(),
+  thirdPartyAiConsentPresent: z.boolean().optional()
 });
 
 const businessSchema = z.object({
@@ -218,6 +228,7 @@ const appConfigSchema = appSchema.default({
 const submissionConfigSchema = submissionSchema
   .default({
     platform: "ios",
+    deploymentTarget: "",
     primaryMarkets: []
   });
 
@@ -234,7 +245,9 @@ const appCapabilitiesConfigSchema = appCapabilitiesSchema
     regionRestricted: false,
     regionRestrictionNotes: "",
     vpnRequired: false,
-    ugcPresent: false
+    ugcPresent: false,
+    accountCreationPresent: false,
+    accountDeletionPresent: false
   });
 
 const reviewConfigSchema = reviewSchema
@@ -263,7 +276,9 @@ const privacyConfigSchema = privacySchema
     requiredReasonApisDeclared: false,
     trackingUsed: false,
     trackingUsageDescriptionPresent: false,
-    dataCollectionMatchesLabel: true
+    dataCollectionMatchesLabel: true,
+    thirdPartyAiSharing: false,
+    thirdPartyAiConsentPresent: false
   });
 
 const businessConfigSchema = businessSchema
@@ -520,6 +535,8 @@ export function normalizePreflightConfig(raw: unknown): {
     },
     submission: {
       platform: "ios",
+      deploymentTarget:
+        preferString(submission.deploymentTarget, root.deploymentTarget) ?? "",
       primaryMarkets:
         preferStringArray(submission.primaryMarkets, metadata.primaryMarkets, root.primaryMarkets) ??
         []
@@ -548,7 +565,11 @@ export function normalizePreflightConfig(raw: unknown): {
       regionRestrictionNotes:
         preferString(capabilities.regionRestrictionNotes, root.regionRestrictionNotes) ?? "",
       vpnRequired: preferBoolean(capabilities.vpnRequired, root.vpnRequired) ?? false,
-      ugcPresent: preferBoolean(capabilities.ugcPresent, root.ugcPresent) ?? false
+      ugcPresent: preferBoolean(capabilities.ugcPresent, root.ugcPresent) ?? false,
+      accountCreationPresent:
+        preferBoolean(capabilities.accountCreationPresent, root.accountCreationPresent) ?? false,
+      accountDeletionPresent:
+        preferBoolean(capabilities.accountDeletionPresent, root.accountDeletionPresent) ?? false
     },
     review: {
       demoAccountRequired:
@@ -619,7 +640,12 @@ export function normalizePreflightConfig(raw: unknown): {
         preferBoolean(
           privacy.dataCollectionMatchesLabel,
           root.dataCollectionMatchesLabel
-        ) ?? true
+        ) ?? true,
+      thirdPartyAiSharing:
+        preferBoolean(privacy.thirdPartyAiSharing, root.thirdPartyAiSharing) ?? false,
+      thirdPartyAiConsentPresent:
+        preferBoolean(privacy.thirdPartyAiConsentPresent, root.thirdPartyAiConsentPresent) ??
+        false
     },
     business: {
       hasIap: preferBoolean(business.hasIap, root.iapEnabled, root.hasIap) ?? false,
@@ -700,6 +726,10 @@ export function normalizePreflightConfigOverride(raw: unknown): {
     providedPaths.add("submission.platform");
   }
 
+  if (hasOwn(submission, "deploymentTarget") || hasOwn(root, "deploymentTarget")) {
+    providedPaths.add("submission.deploymentTarget");
+  }
+
   if (hasOwn(submission, "primaryMarkets") || hasOwn(metadata, "primaryMarkets") || hasOwn(root, "primaryMarkets")) {
     providedPaths.add("submission.primaryMarkets");
     providedPaths.add("metadata.primaryMarkets");
@@ -717,7 +747,9 @@ export function normalizePreflightConfigOverride(raw: unknown): {
     "regionRestricted",
     "regionRestrictionNotes",
     "vpnRequired",
-    "ugcPresent"
+    "ugcPresent",
+    "accountCreationPresent",
+    "accountDeletionPresent"
   ].forEach((key) => {
     if (hasOwn(capabilities, key) || hasOwn(root, key)) {
       providedPaths.add(`appCapabilities.${key}`);
@@ -810,7 +842,9 @@ export function normalizePreflightConfigOverride(raw: unknown): {
     "requiredReasonApisDeclared",
     "trackingUsed",
     "trackingUsageDescriptionPresent",
-    "dataCollectionMatchesLabel"
+    "dataCollectionMatchesLabel",
+    "thirdPartyAiSharing",
+    "thirdPartyAiConsentPresent"
   ].forEach((key) => {
     if (hasOwn(privacy, key) || hasOwn(root, key)) {
       providedPaths.add(`privacy.${key}`);

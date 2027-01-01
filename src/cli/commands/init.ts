@@ -27,13 +27,13 @@ export function runInit(options: InitCommandOptions = {}): RunInitResult {
   }
 
   fs.mkdirSync(path.dirname(outputPath), { recursive: true });
-  fs.writeFileSync(outputPath, createInitConfigTemplate(translator));
+  fs.writeFileSync(outputPath, createInitConfigTemplate());
 
   return {
     exitCode: 0,
     output: `${translator.t("output.init.created", {
       path: outputPath
-    })}\n${translator.t("output.init.gitignoreHint")}`,
+    })}\n${translator.t("output.init.fillHint")}\n${translator.t("output.init.gitignoreHint")}`,
     outputPath
   };
 }

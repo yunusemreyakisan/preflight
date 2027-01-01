@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import path from "node:path";
+
 import type {
   Issue,
   MissingInput,
@@ -23,7 +26,8 @@ const kindOrder: Record<NextStepKind, number> = {
   "missing-input": 0,
   "issue-fix": 1,
   "app-store-connect-followup": 2,
-  "config-followup": 3
+  "config-followup": 3,
+  "verification-followup": 4
 };
 
 const missingInputMetadata: Record<string, MissingInputMetadata> = {
@@ -222,6 +226,32 @@ function buildAppStoreConnectConnectedStep(
   return undefined;
 }
 
+function buildVerificationStep(
+  result: ScanResult,
+  translator: Translator
+): NextStep | undefined {
+  const count = result.unverified_checks.length;
+
+  if (count === 0) {
+    return undefined;
+  }
+
+  const hasConfig = fs.existsSync(result.config_path);
+
+  return {
+    id: "verification-followup:config",
+    title: translator.t("nextStep.verify.title", { count }),
+    detail: translator.t(hasConfig ? "nextStep.verify.fill" : "nextStep.verify.init", {
+      file: path.basename(result.config_path)
+    }),
+    priority: "later",
+    kind: "verification-followup",
+    config_paths: [
+      ...new Set(result.unverified_checks.flatMap((check) => check.missing_fields))
+    ]
+  };
+}
+
 function shouldSkipIssueStep(
   issue: Issue,
   missingInputKeys: Set<string>
@@ -268,6 +298,12 @@ export function generateNextSteps(
 
   if (configWarningStep) {
     steps.push(configWarningStep);
+  }
+
+  const verificationStep = buildVerificationStep(result, translator);
+
+  if (verificationStep) {
+    steps.push(verificationStep);
   }
 
   return sortNextSteps(steps);

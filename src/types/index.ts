@@ -97,6 +97,7 @@ export interface Issue {
   id: string;
   title: string;
   guideline: string;
+  guideline_url?: string;
   severity: Severity;
   category: RuleCategory;
   message: string;
@@ -111,6 +112,13 @@ export interface PassedCheck {
   title: string;
   category: RuleCategory;
   lastVerified: string;
+}
+
+/** A passed check whose inputs are unknown. Also listed in `passed_checks`. */
+export interface UnverifiedCheck {
+  id: string;
+  category: RuleCategory;
+  missing_fields: string[];
 }
 
 export interface RuleEvaluationFailure {
@@ -279,7 +287,8 @@ export type NextStepKind =
   | "missing-input"
   | "issue-fix"
   | "config-followup"
-  | "app-store-connect-followup";
+  | "app-store-connect-followup"
+  | "verification-followup";
 
 export interface NextStep {
   id: string;
@@ -293,6 +302,7 @@ export interface NextStep {
 }
 
 export interface ScanResult extends RiskReport {
+  unverified_checks: UnverifiedCheck[];
   review_readiness: ReviewReadinessReport;
   app_store_connect: AppStoreConnectReport;
   discovery: DiscoveryReport;
@@ -320,6 +330,7 @@ export interface ScanCommandOptions {
   skipAppStoreConnect?: boolean;
   plain?: boolean;
   strict?: boolean;
+  verbose?: boolean;
   lang?: string;
   checkForUpdates?: boolean;
   updateCheckFetchImpl?: typeof fetch;

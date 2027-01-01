@@ -11,7 +11,7 @@ import {
 import { collectFieldSources } from "./object-helpers";
 import type { ConfigWarning, FieldSource, Issue, Translator } from "../types";
 
-const CONFIG_LAST_VERIFIED = "2026-03-23";
+const CONFIG_LAST_VERIFIED = "2027-01-01";
 
 export interface LoadedConfigSuccess {
   ok: true;
@@ -56,6 +56,23 @@ function formatZodDetails(error: ZodError): string[] {
     const joinedPath = issue.path.length > 0 ? issue.path.join(".") : "(root)";
     return `${joinedPath}: ${issue.message}`;
   });
+}
+
+// null marks a value the user has not answered yet.
+function removeNulls(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.filter((entry) => entry !== null).map(removeNulls);
+  }
+
+  if (value !== null && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value)
+        .filter(([, entry]) => entry !== null)
+        .map(([key, entry]) => [key, removeNulls(entry)])
+    );
+  }
+
+  return value;
 }
 
 export function resolveConfigPath(cwd: string, configPath?: string): string {
@@ -126,7 +143,7 @@ export function loadConfigFromFile(options: {
     };
   }
 
-  const normalized = normalizePreflightConfigOverride(parsedJson);
+  const normalized = normalizePreflightConfigOverride(removeNulls(parsedJson));
   const localizedWarnings = localizeWarnings(normalized.warnings, options.translator);
 
   try {

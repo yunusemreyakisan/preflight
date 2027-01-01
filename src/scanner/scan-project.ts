@@ -186,6 +186,7 @@ function buildFailureResult(
     blocking_issues: preparation.blockingIssues,
     warnings: [],
     passed_checks: [],
+    unverified_checks: [],
     review_readiness: buildEmptyReviewReadiness(),
     app_store_connect: preparation.appStoreConnect,
     discovery: preparation.discovery,
@@ -410,6 +411,7 @@ export async function scanProject(options: ScanCommandOptions = {}): Promise<Sca
     withNextSteps(
       {
         ...risk,
+        unverified_checks: ruleResults.unverifiedChecks,
         primary_reason: risk.primary_reason ?? missingInputs[0]?.message,
         review_readiness: reviewReadiness,
         app_store_connect: preparation.appStoreConnect,
@@ -433,7 +435,7 @@ export async function scanProject(options: ScanCommandOptions = {}): Promise<Sca
 
 export function renderScanResult(
   result: ScanResult,
-  options: Pick<ScanCommandOptions, "ci" | "json" | "lang" | "plain"> = {}
+  options: Pick<ScanCommandOptions, "ci" | "json" | "lang" | "plain" | "verbose"> = {}
 ): string {
   const translator = createTranslatorFromOptions(options.lang ?? result.locale);
 
@@ -443,7 +445,8 @@ export function renderScanResult(
 
   return formatHumanScanReport(result, translator, {
     ci: options.ci,
-    plain: options.plain
+    plain: options.plain,
+    verbose: options.verbose
   });
 }
 

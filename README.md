@@ -1,209 +1,200 @@
-# Preflight
+<p align="center">
+  <img src="assets/icon.svg" alt="" height="128">
+</p>
 
-[![Hypercommit](https://img.shields.io/badge/Hypercommit-DB2475)](https://hypercommit.com/preflight)
-[![CI](https://github.com/yunusemreyakisan/preflight/actions/workflows/ci.yml/badge.svg)](https://github.com/yunusemreyakisan/preflight/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/yunusemreyakisan/preflight?display_name=tag)](https://github.com/yunusemreyakisan/preflight/releases)
+<h1 align="center">Preflight</h1>
 
-Preflight is a CLI for detecting App Store submission risk from local iOS project files before a build reaches App Review.
+<p align="center">
+  Catch App Store rejection risks before you submit.
+</p>
 
-It is built for mobile teams that want deterministic, evidence-backed checks in local workflows and CI. Preflight auto-discovers Apple-side project facts, optionally reads live App Store Connect release data, merges a sparse override config, and reports what was detected, what still needs human input, and what changed since the previous scan.
+<p align="center">
+  <a href="https://www.npmjs.com/package/@yakisan/preflight"><img alt="npm version" src="https://img.shields.io/npm/v/@yakisan/preflight?style=flat-square&label=npm&color=1f2328"></a>
+  <a href="https://github.com/yunusemreyakisan/preflight/actions/workflows/ci.yml"><img alt="CI status" src="https://img.shields.io/github/actions/workflow/status/yunusemreyakisan/preflight/ci.yml?style=flat-square&label=ci"></a>
+  <a href="https://hypercommit.com/preflight"><img alt="Hypercommit" src="https://img.shields.io/badge/Hypercommit-DB2475?style=flat-square"></a>
+</p>
 
-<img width="1280" alt="Preflight scan dashboard with baseline diff and GitHub Actions annotations" src="assets/preflight-hero.svg" />
+<p align="center">
+  <sub>Native iOS · Flutter · React Native</sub>
+</p>
 
-```bash
-npx @yakisan/preflight scan
-```
+<br>
 
-## Overview
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.svg">
+    <img alt="A Preflight scan that blocks a submission and lists three things to fix" src="assets/hero-light.svg">
+  </picture>
+</p>
 
-- Detect App Store submission risk before uploading a build for review
-- Catch missing review-readiness inputs such as demo accounts, login instructions, and review notes
-- Inspect privacy, metadata, StoreKit, screenshot, and capability signals from local Apple project files
-- Compare local values against App Store Connect metadata, review notes, screenshots, territories, and IAP listings
-- Produce human-readable, JSON, baseline-diff, and CI-friendly output
+<br>
 
-## Quick Start
+<p align="center">
+  <strong>Verdict first.</strong> See whether to submit, review, or stop, what to fix, and the Apple guideline behind it.<br>
+  <strong>No setup.</strong> It reads your Xcode project, privacy manifest, StoreKit file, and screenshots.<br>
+  <strong>Repeatable.</strong> 35 fixed rules. The same inputs always give the same result.<br>
+  <strong>Ready for CI.</strong> Exit codes, JSON, baseline diffs, and GitHub annotations are built in.
+</p>
 
-Preflight requires Node.js 20 or newer and is distributed through npm.
+<br>
 
-Run a full scan without creating any config first:
+## Installation
 
-```bash
+Run it from your app's root folder. Requires Node.js 20 or later.
+
+```sh
 npx @yakisan/preflight scan
 ```
 
 Or install it globally:
 
-```bash
+```sh
 npm install -g @yakisan/preflight
 preflight scan
 ```
 
-Useful first commands:
+On the first run in a terminal, Preflight offers to connect to App Store Connect. To scan local files only, add `--skip-app-store-connect`.
 
-- Full scan: `npx @yakisan/preflight scan`
-- Machine-readable output: `npx @yakisan/preflight scan --json`
-- Compare with a previous report: `npx @yakisan/preflight scan --baseline preflight-report.json`
-- Emit GitHub Actions annotations: `npx @yakisan/preflight scan --annotations github`
-- Skip App Store Connect calls: `npx @yakisan/preflight scan --skip-app-store-connect`
-- CLI version: `npx @yakisan/preflight --version`
-- Generate an override template: `npx @yakisan/preflight init`
+## What it checks
 
-## What Preflight Checks
+| Area | Examples |
+| --- | --- |
+| **Reviewer access** | Demo account, login steps, contact details, region limits |
+| **Completeness** | Placeholder content, broken flows, minimum iOS version |
+| **Metadata** | Screenshots, name and keyword limits, competitor names, localizations |
+| **Privacy** | Privacy policy, tracking, required reason APIs, account deletion, third-party AI |
+| **Purchases** | Subscription terms, restore, free trials, external purchase links |
+| **Content** | Age rating, moderation of user-generated content |
 
-Preflight evaluates 30 deterministic rules across:
+Rules were last checked against Apple's published requirements on January 1, 2027. Run `preflight rules` to see each rule and its guideline.
 
-- Reviewer access and reviewer documentation
-- App completeness and release readiness
-- Metadata quality and screenshot coverage heuristics
-- Privacy signals including tracking usage description and privacy manifest presence
-- StoreKit and monetization readiness
-- Content and age-rating related declarations
-- Optional App Store Connect drift checks across review notes, metadata, screenshots, territories, and IAPs
-
-## Supported Projects and Discovery Sources
-
-Supported project types:
-
-- Native iOS
-- Flutter iOS through the `ios/` project
-- React Native iOS through the `ios/` project
-
-Discovery still starts from local Apple-side files, but `preflight scan` can also read remote App Store Connect data.
-
-On the first interactive local run, if no App Store Connect credentials are configured, `preflight scan` opens the App Store Connect API Keys page and walks through a guided setup. The saved settings live at `~/.config/preflight/app-store-connect.json` and store `issuerId`, `keyId`, an optional `appId`, and the path to the downloaded `.p8` key.
-
-Environment variables still work and take precedence over the saved local config.
-
-In CI or any non-interactive shell, guided setup does not run. Use the saved local config from a prior local run, or provide `ASC_*` environment variables explicitly.
-
-Current discovery sources include:
-
-- `Info.plist`
-- `.xcodeproj/project.pbxproj`
-- Entitlements files
-- `PrivacyInfo.xcprivacy`
-- `.storekit`
-- Screenshot folders such as `fastlane/screenshots`
-
-Optional App Store Connect environment variables:
-
-- `ASC_ISSUER_ID`
-- `ASC_KEY_ID`
-- `ASC_PRIVATE_KEY` or `ASC_PRIVATE_KEY_PATH`
-- `ASC_APP_ID` to target a specific app directly instead of resolving by bundle ID
+Some checks depend on facts that files can't show, such as whether users can delete their account. Preflight reports those as **not verified** until you add them to the [config file](#configuration). It doesn't judge design quality or content policy, and a clean result doesn't guarantee approval.
 
 ## Commands
 
-Core commands:
-
 | Command | Purpose |
 | --- | --- |
-| `preflight scan` | Run a full submission risk scan |
-| `preflight init` | Create an optional override template |
-| `preflight rules` | List bundled rules and metadata |
+| `preflight scan` | Scan the project and report submission risk |
+| `preflight rules` | List all rules with their guidelines |
+| `preflight init` | Create a config file to fill in |
 
-Key flags:
+Options for `scan`:
 
-- `--lang <locale>`: output locale
-- `-v, --version`: print the current CLI version
-- `--config <path>`: path to an optional override file
-- `--json`: machine-readable output
-- `--baseline <path>`: compare the current scan against a previous JSON scan report
-- `--annotations <target>`: emit workflow annotations, currently `github`
-- `--skip-app-store-connect`: disable remote App Store Connect checks for this run
-- `--ci`: concise CI output for `scan`
-- `--strict`: treat `MEDIUM` risk as blocking for `scan`
-- `--plain`: disable branded terminal formatting
-- `--update`: include bundled rule metadata for `rules`
-- `--force`: overwrite an existing file for `init`
+| Option | Effect |
+| --- | --- |
+| `--verbose` | Show evidence, unverified facts, suggested review notes, and App Store Connect details |
+| `--json` | Print the full report as JSON |
+| `--ci` | Print a short report with one finding per line |
+| `--strict` | Treat medium risk as a failure |
+| `--baseline <path>` | Show what changed since an earlier JSON report |
+| `--annotations github` | Add findings to the GitHub Actions log |
+| `--skip-app-store-connect` | Use local files only |
+| `-c, --config <path>` | Use a config file from another location |
 
-Preflight automatically falls back to plain terminal output when `stdout` is not a TTY or `NO_COLOR=1` is present.
+`--lang tr` switches the output to Turkish, and `--plain` turns off colors and symbols. Both work with every command.
 
-Supported locales:
+## Continuous integration
 
-- `en`
-- `tr`
-- `de`
-- `fr`
-- `es`
-- `it`
-- `pt-BR`
-- `ja`
-- `ko`
-- `zh-CN`
+```yaml
+- name: Preflight
+  run: npx @yakisan/preflight scan --ci --annotations github
+```
 
-English and Turkish currently have full localized messaging. Other bundled locales fall back to English for untranslated keys.
+| Exit code | Meaning |
+| --- | --- |
+| `0` | Low risk |
+| `1` | Medium risk |
+| `2` | High risk, a failed scan, or medium risk with `--strict` |
 
-## Optional Override Config
+To report only what changed, save a report and compare against it later:
 
-`preflight scan` discovers what it can from local project files first, then merges `preflight.config.json` only if the file exists.
+```sh
+preflight scan --json > preflight-report.json
+preflight scan --baseline preflight-report.json
+```
 
-Use the override config only for reviewer-only inputs and deliberate overrides that cannot be inferred reliably from local files.
-Use the override config only for review-only inputs and deliberate overrides that cannot be inferred reliably from local files. Empty string placeholders are treated as missing so App Store Connect values can still fill them during `scan`.
+## Configuration
 
-Minimal example:
+The config file is optional. Use it for facts Preflight can't find in your project. Values you set here override what it detects.
+
+```sh
+npx @yakisan/preflight init
+```
+
+This creates `preflight.config.json` with every value set to `null`, which means not answered. Fill in what you know, and use `[]` for an empty list. For example:
 
 ```json
 {
   "appCapabilities": {
-    "loginRequired": true
+    "loginRequired": true,
+    "accountCreationPresent": true,
+    "accountDeletionPresent": true
   },
   "review": {
-    "demoAccountRequired": true,
     "demoAccount": {
       "username": "reviewer@example.com",
-      "password": "password123",
-      "notes": ""
+      "password": "password123"
     },
     "contact": {
       "name": "Release Team",
-      "email": "mobile@example.com",
-      "phone": ""
+      "email": "mobile@example.com"
     },
-    "notes": "Use the demo account to sign in, then open Settings -> Upgrade to review the subscription paywall.",
-    "loginInstructions": "Open the app, tap Sign In, use the demo credentials above, then navigate to Settings -> Upgrade.",
-    "internetRequired": true
+    "notes": "Sign in with the demo account, then open Settings > Upgrade to see the paywall.",
+    "loginInstructions": "Tap Sign In and use the demo account."
   },
   "privacy": {
     "policyUrl": "https://example.com/privacy",
-    "nutritionLabelComplete": true
+    "thirdPartyAiSharing": false
   }
 }
 ```
 
-## Baseline Diffs and PR Annotations
+If the file contains real reviewer credentials, add it to `.gitignore`.
 
-Store a JSON report from one run, then compare future scans against it:
+<details>
+<summary>App Store Connect</summary>
 
-```bash
-npx @yakisan/preflight scan --json > preflight-report.json
-npx @yakisan/preflight scan --baseline preflight-report.json
+<br>
+
+When connected, Preflight compares your local values with review notes, metadata, screenshots, territories, and in-app purchases in App Store Connect.
+
+Guided setup saves your key ID, issuer ID, and the path to your `.p8` key in `~/.config/preflight/app-store-connect.json`. It doesn't run in CI. There, set these environment variables, which also take priority over the saved file:
+
+| Variable | Value |
+| --- | --- |
+| `ASC_ISSUER_ID` | Issuer ID |
+| `ASC_KEY_ID` | Key ID |
+| `ASC_PRIVATE_KEY` or `ASC_PRIVATE_KEY_PATH` | The key itself, or the path to it |
+| `ASC_APP_ID` | Optional. Selects the app directly instead of by bundle ID |
+
+</details>
+
+<details>
+<summary>Languages</summary>
+
+<br>
+
+English and Turkish are complete. `de`, `fr`, `es`, `it`, `pt-BR`, `ja`, `ko`, and `zh-CN` are partly translated and use English for the rest.
+
+</details>
+
+<details>
+<summary>Build from source</summary>
+
+<br>
+
+```sh
+git clone https://github.com/yunusemreyakisan/preflight && cd preflight
+npm ci
+npm run verify
 ```
 
-For GitHub Actions or pull request workflows, emit annotations directly into the job log:
+`npm run render:hero` regenerates the image above from real scan output.
 
-```bash
-npx @yakisan/preflight scan --annotations github
-```
+</details>
 
-## CI Example
+<br>
 
-Use Preflight as a gate in CI:
-
-```yaml
-- name: Preflight Scan
-  run: npx @yakisan/preflight scan --ci --annotations github --json > preflight-report.json
-```
-
-Scan output includes `risk_level`, `risk_score`, `blocking_issues`, `warnings`, discovery evidence, `missing_inputs`, `review_readiness`, and `app_store_connect`.
-
-## Exit Codes
-
-- `0`: low risk
-- `1`: medium risk or non-blocking warning
-- `2`: high risk or blocked release
-
-With `preflight scan --strict`, `MEDIUM` risk also exits with `2`.
-
-Licensed under the [MIT License](LICENSE).
+<p align="center">
+  <sub><a href="LICENSE">MIT License</a> · Not affiliated with Apple.</sub>
+</p>
